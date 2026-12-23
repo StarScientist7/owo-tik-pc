@@ -3,7 +3,7 @@ and checks OWO hears the song. For the Windows build machine. Run: python tools/
 import http.server, json, os, subprocess, sys, tempfile, threading, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "owotik"))
 os.environ.setdefault("OWO_LOVE_APP", "owo-test")
-os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required --disable-audio-output --force-prefers-no-reduced-motion")     # nobody clicks here, and the build machine has no sound card: a pretend one
+os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required --disable-audio-output")     # nobody clicks here, and the build machine has no sound card: a pretend one
 import webview, app, engine, helper, love, nudge, peek, updater
 from core import save_setting
 OUT = sys.argv[1] if len(sys.argv) > 1 else "."
@@ -28,6 +28,12 @@ engine._fresh_info = lambda u: "x"; engine._info_file = lambda u: f("info.json")
 engine.probe = lambda kind, h, url, job=None: {"bytes": 4000000, "secs": 60, "height": 480, "key": "t:1", "title": "Test song", "by": "x", "thumb": "", "site": "x", "mp3": 1}
 peek.pick = lambda i, kind: (None if kind == "audio" else stream("v.mp4", "video/mp4"), stream("a.m4a", "audio/mp4"))
 fails = []; real = webview.start
+if sys.platform == "win32" and os.environ.get("CI"):       # build machines have Windows' animations off, and then OWO rightly stands still: on, until it restarts
+    import ctypes
+    u = ctypes.windll.user32; on = ctypes.c_int(0); u.SystemParametersInfoW(0x1043, 0, ctypes.c_void_p(1), 2)
+    u.SystemParametersInfoW(0x1042, 0, ctypes.byref(on), 0); print("Windows animations:", on.value, flush=True)
+
+
 def check(n, ok, note=""):
     print(("PASS " if ok else "FAIL ") + n, note, flush=True)
     if not ok: fails.append(n)
