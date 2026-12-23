@@ -1,0 +1,58 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>OWO TIK bubble</title>
+<style>
+@font-face { font-family: Grotesk; src: url(grotesk.ttf); }
+html, body { margin: 0; height: 100%; background: transparent !important; overflow: hidden; font-family: Grotesk, system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+#wrap { display: flex; align-items: center; height: 100vh; gap: 8px; padding-left: 6px; }
+#rec { position: relative; width: 80px; height: 80px; flex: 0 0 80px; cursor: pointer; zoom: var(--z, 1); }
+#disc { position: absolute; inset: 6px; border-radius: 50%; background: repeating-radial-gradient(circle, #1b1b1b 0 2px, #101010 2px 4px);
+  box-shadow: 0 4px 14px #0007; }
+#disc::after { content: 'OWO'; position: absolute; inset: 22px; border-radius: 50%; background: #FF4A2B; color: #fff; font: 700 9px Grotesk; display: grid; place-items: center; }
+#disc::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: conic-gradient(from 20deg, #fff0 0 30deg, #ffffff22 40deg, #fff0 60deg 200deg, #ffffff18 215deg, #fff0 235deg); }
+#disc.spin { animation: spin 1.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+#ring circle { fill: none; stroke-width: 4; } #ring .bg { stroke: #ffffff30; } #ring .fg { stroke: #FF4A2B; stroke-linecap: round; transition: stroke-dashoffset .4s; }
+#say { position: absolute; left: calc(80px * var(--z, 1) + 12px); top: calc(50vh - 14px); white-space: nowrap; background: #121212; color: #fff; font-size: 12px; padding: 6px 10px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#menu { display: none; gap: 6px; } #menu.on { display: flex; }
+.b { background: #fff; border: 0; border-radius: 16px; padding: 8px 12px; cursor: pointer; text-align: left; box-shadow: 0 3px 10px #0004; font-family: Grotesk; }
+.b b { display: block; font-size: 14px; color: #121212; } .b small { font-size: 10.5px; color: #8A867F; white-space: nowrap; }
+.b:hover { transform: translateY(-1px); } #x { background: #121212; color: #fff; border-radius: 50%; width: 30px; height: 30px; padding: 0; text-align: center; font-size: 14px; }
+</style></head>
+<body><div id="wrap">
+  <div id="rec" title="OWO TIK: copy a link, click me. Drag to move. Right-click to hide.">
+    <div id="disc"></div>
+    <svg id="ring" viewBox="0 0 80 80"><circle class="bg" cx="40" cy="40" r="37"/><circle class="fg" id="fg" cx="40" cy="40" r="37" stroke-dasharray="232.5" stroke-dashoffset="232.5"/></svg>
+  </div>
+  <div id="menu">
+    <button class="b" data-k="video"><b>Video</b><small>Best MP4 quality</small></button>
+    <button class="b" data-k="audio"><b>Audio</b><small>MP3 + cover art</small></button>
+    <button class="b" data-k="picture"><b>Picture</b><small>Full resolution</small></button>
+    <button class="b" id="x" title="Close">✕</button>
+  </div>
+  <div id="say"></div>
+</div>
+<script>
+const $ = s => document.querySelector(s), api = () => window.pywebview.api;
+let sayT; function say(t) { const e = $('#say'); e.textContent = t; e.style.opacity = 1; clearTimeout(sayT); sayT = setTimeout(() => e.style.opacity = 0, 2600); }
+// click = open the menu; hold and drag = move the record (like the phone's long-press drag)
+let down = null, moved = false;
+$('#rec').addEventListener('contextmenu', e => { e.preventDefault(); down = null; api().hide(); });
+$('#rec').addEventListener('mousedown', e => { if (e.button !== 0) return; down = { x: e.screenX, y: e.screenY, wx: window.screenX, wy: window.screenY }; moved = false; });
+addEventListener('mousemove', e => { if (!down) return; const dx = e.screenX - down.x, dy = e.screenY - down.y;
+  if (!moved && Math.hypot(dx, dy) < 5) return; moved = true; api().move_to(down.wx + dx, down.wy + dy); });
+addEventListener('mouseup', async () => { if (!down) return; const was = moved; down = null; if (was) { api().moved(); return; }
+  if ($('#menu').classList.contains('on')) return closeMenu();
+  const u = await api().tap(); if (!u) { say('no link found — copy one first'); return setTimeout(() => { if (!$('#menu').classList.contains('on')) api().close_menu(); }, 2700); }
+  $('#menu').classList.add('on'); });
+function closeMenu() { $('#menu').classList.remove('on'); api().close_menu(); }
+$('#x').onclick = closeMenu;
+document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { $('#menu').classList.remove('on'); api().grab(b.dataset.k); });
+async function tick() {
+  let j; try { j = await api().job(); } catch (e) { return; }
+  const busy = j.state === 'work'; $('#disc').classList.toggle('spin', busy);
+  $('#fg').style.strokeDashoffset = busy && j.pct >= 0 ? 232.5 * (1 - j.pct / 100) : 232.5;
+}
+function setZoom(z) { document.documentElement.style.setProperty('--z', z); }
+addEventListener('pywebviewready', async () => { try { setZoom((await api().look()).zoom); } catch (e) {} setInterval(tick, 800); });
+</script></body></html>

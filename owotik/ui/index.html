@@ -1,0 +1,1469 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>OWO TIK</title>
+<style>
+/* OWO TIK "media lab", the phone app on a computer: bright studio desk, bold black type, one tomato-red record accent.
+   The widgets' red-gold-blue glow fills the spare space at the top and bottom of the window. */
+@font-face { font-family: Grotesk; src: url(grotesk.ttf); font-weight: 300 700; }
+@font-face { font-family: Caveat; src: url(caveat.ttf); font-weight: 400 700; }
+:root, [data-theme=light] { --bg:#F3F1EC; --card:#FFFFFF; --ink:#121212; --onink:#FFFFFF; --muted:#8A867F; --line:#E3DFD7; --red:#FF4A2B; --green:#2E9E5B;
+  --vinyl:#161616; --holes:#E9E6DF; --gold:#C98A0E; --blue:#1C8AC4; --disc:#0B0B0B; --shadow:0 6px 22px #1212121a; --g1:var(--red); --g2:var(--gold); --g3:var(--blue); --glow:.40; }
+[data-theme=dark] { --bg:#131313; --card:#1F1F1F; --ink:#F2F0EB; --onink:#131313; --muted:#9A958D; --line:#2E2E2E; --red:#FF5A3C; --green:#4CC27A;
+  --vinyl:#0B0B0B; --holes:#4A4A4A; --gold:#F2B33D; --blue:#5AB8E8; --disc:#EDEAE4; --shadow:none; --glow:.34; }
+[data-perk] { --disc:#C9962A; --vinyl:#2B1F08; --holes:#C9A24A; --g1:#B8860B; --g2:#FFE08A; --g3:#B8860B; }
+[data-theme=dark][data-perk] { --disc:#E2B54A; }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.45 Grotesk, system-ui, sans-serif; user-select: none; overflow: hidden; }
+/* the widgets' glow: red → gold → blue across, fading in from the top and bottom edges */
+.glow { position: fixed; left: 0; right: 0; height: 190px; pointer-events: none; z-index: 0; opacity: var(--glow); background: linear-gradient(90deg, var(--g1), var(--g2), var(--g3)); }
+.glow.top { top: 0; -webkit-mask: linear-gradient(#000, transparent); mask: linear-gradient(#000, transparent); }
+.glow.bot { bottom: 0; -webkit-mask: linear-gradient(transparent, #000); mask: linear-gradient(transparent, #000); opacity: calc(var(--glow) * .8); }
+#app { position: relative; z-index: 1; height: 100%; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 34px; padding: 22px 34px 0; }
+#head { grid-column: 1 / -1; }
+.col { overflow-y: auto; padding: 4px 6px 60px 2px; margin: 0 -6px 0 -2px; -webkit-mask: linear-gradient(transparent, #000 14px); mask: linear-gradient(transparent, #000 14px); }
+.col::-webkit-scrollbar, #app::-webkit-scrollbar { width: 8px; } .col::-webkit-scrollbar-thumb, #app::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+@media (max-width: 999px) { #app { display: block; overflow-y: auto; } .col { overflow: visible; margin: 0; padding: 4px 0 0; -webkit-mask: none; mask: none; } #right { padding-bottom: 70px; } }
+button { font: 700 15px Grotesk, system-ui, sans-serif; border-radius: 26px; border: 2px solid transparent; background: var(--ink); color: var(--onink); padding: 12px 18px; cursor: pointer; transition: transform .12s, filter .15s; }
+button:hover { filter: brightness(1.08); } button:active { transform: scale(.97); }
+button.red { background: var(--red); color: #fff; } button.out { background: transparent; color: var(--ink); border-color: var(--ink); }
+button.txt { background: transparent; color: var(--muted); font-weight: 500; } button:disabled { opacity: .4; cursor: default; transform: none; }
+.hand { font-family: Caveat, cursive; font-weight: 600; }
+.caps { font-size: 11px; font-weight: 700; letter-spacing: 1.3px; color: var(--muted); text-transform: uppercase; }
+.card { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); border: 1px solid transparent; }
+[data-theme=dark] .card { border-color: var(--line); }
+/* header: REC dot + name (opening signature), share + (i); tagline + Wi-Fi pill */
+.top { display: flex; align-items: center; gap: 8px; }
+#dot { width: 22px; height: 22px; position: relative; flex: 0 0 auto; }
+#dot i { position: absolute; inset: 5px; border-radius: 50%; background: var(--red); }
+#dot.live::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--red); animation: rec 1.2s linear infinite; }
+@keyframes rec { from { transform: scale(1); opacity: .35; } to { transform: scale(1.8); opacity: 0; } }
+#dot.blink i { animation: blink2 .6s steps(1) 1; } @keyframes blink2 { 0%, 50% { opacity: .15; } 25%, 75% { opacity: 1; } }
+#name { margin: 0 0 0 4px; font-size: 40px; font-weight: 700; letter-spacing: -.8px; line-height: 1; }
+#name.flash { background: linear-gradient(100deg, var(--ink) 40%, #fff 48%, #fff 52%, var(--ink) 60%) 0 0 / 260% 100% no-repeat; -webkit-background-clip: text; background-clip: text; color: transparent; animation: flash .8s ease-out 1; }
+@keyframes flash { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.gap { flex: 1; }
+.round { width: 40px; height: 40px; padding: 0; border-radius: 50%; background: transparent; border: 2px solid var(--ink); color: var(--ink); display: grid; place-items: center; font: 700 17px Grotesk; }
+#share svg { width: 22px; height: 22px; overflow: visible; } #share.fly path { animation: plane .76s ease-in-out; }
+@keyframes plane { 45% { transform: translate(18px, -18px); opacity: 0; } 55% { transform: translate(-18px, 18px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.sub { display: flex; align-items: center; gap: 14px; margin-top: 2px; }
+#tagline { font-size: 28px; color: var(--muted); margin-left: 4px; }
+#net { font-size: 13px; font-weight: 500; padding: 6px 12px; border-radius: 16px; }
+#upStrip { display: none; margin-top: 12px; background: var(--ink); color: var(--onink); border-radius: 16px; padding: 10px 16px; cursor: pointer; font-size: 14px; }
+#upStrip.on { display: flex; } #upStrip b { margin-left: auto; }
+/* link box + the three formats */
+.box { margin-top: 20px; display: flex; align-items: center; gap: 8px; padding: 8px; }
+#link { flex: 1; border: 0; outline: 0; background: transparent; color: var(--ink); font: 400 16px Grotesk, system-ui, sans-serif; padding: 10px; min-width: 0; user-select: text; }
+#link::placeholder { color: var(--muted); }
+#paste { padding: 11px 20px; font-size: 14px; min-width: 76px; }
+.want { margin: 26px 0 10px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.tile { padding: 14px 12px; text-align: center; cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.tile:hover { transform: translateY(-3px); box-shadow: 0 12px 28px #12121224; }
+.tile canvas { width: 100%; height: clamp(86px, 13vh, 150px); display: block; }
+.tile b { display: block; margin-top: 10px; font-size: 17px; } .tile small { display: block; color: var(--muted); font-size: 12.5px; }
+#status { margin-top: 12px; color: var(--muted); font-size: 14px; min-height: 20px; white-space: pre-line; }
+#queueBtn { display: none; width: 100%; margin-top: 12px; }
+/* preview + progress cards */
+.big { display: none; margin-top: 16px; padding: 18px; text-align: center; }
+.big.on { display: block; animation: fade .25s; } @keyframes fade { from { opacity: 0; } }
+.big canvas { width: 100%; display: block; }
+#pArt { height: 170px; } #gArt { height: 190px; }
+.big h2 { margin: 14px 0 0; font-size: 19px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#gTitle { font-size: 17px; -webkit-line-clamp: 1; }
+#pInfo { color: var(--muted); font-size: 14px; margin-top: 4px; }
+#pData { font-size: 28px; font-weight: 700; margin-top: 8px; }
+.acts { display: flex; gap: 10px; margin-top: 16px; } .acts > :nth-child(1) { flex: 1.4; } .acts > :nth-child(2) { flex: 1; } .acts > :nth-child(3) { flex: .7; }
+.bar { height: 4px; background: color-mix(in srgb, var(--red) 14%, transparent); border-radius: 2px; margin-top: 12px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--red); transition: width .35s; }
+#gInfo { color: var(--muted); font-size: 14px; font-weight: 500; margin-top: 8px; }
+#gFun { font-size: 20px; margin-top: 2px; min-height: 26px; transition: opacity .22s; }
+#gBtns { display: none; gap: 10px; margin-top: 14px; } #gBtns.on { display: flex; } #gBtns button { flex: 1; }
+/* lab + shelf (the right half of a wide window) */
+#labStrip { display: flex; align-items: center; gap: 10px; padding: 9px 14px 9px 16px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--ink) 4%, transparent); cursor: pointer; margin-top: 4px; }
+#labStrip .hand { font-size: 22px; } #labStrip span { margin-left: auto; color: var(--muted); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#labCard { padding: 16px 18px; cursor: pointer; margin-top: 4px; }
+#labCard .cols { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; margin-top: 8px; }
+#labCard .cols div + div { border-left: 1px solid var(--line); }
+#labCard .n { font-size: 34px; font-weight: 700; line-height: 1.1; } #labCard .w { font-size: 10.5px; font-weight: 600; letter-spacing: 1px; }
+#labCard .sz { color: var(--muted); font-size: 12px; } #labCard .tot { text-align: center; color: var(--muted); margin-top: 10px; font-size: 13px; }
+.shelfHead { display: flex; align-items: flex-end; margin: 26px 0 10px; } .shelfHead .hand { margin-left: auto; font-size: 20px; color: var(--muted); }
+#shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 18px 14px; }
+.item { cursor: pointer; text-align: center; position: relative; }
+.item canvas { width: 100%; height: 104px; display: block; transition: transform .15s; } .item:hover canvas { transform: translateY(-3px) rotate(var(--rot, 0deg)); }
+.item div { font-size: 12.5px; font-weight: 500; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.item .badge { position: absolute; top: 4px; right: 4px; background: var(--red); color: var(--onink); font-size: 12px; font-weight: 700; border-radius: 10px; padding: 2px 8px; margin: 0; }
+#empty { font-size: 23px; color: var(--muted); }
+/* DJ OWO lives on a see-through layer over the whole window */
+#stage { position: fixed; inset: 0; z-index: 20; pointer-events: none; width: 100%; height: 100%; }
+html.owo-near, html.owo-near * { cursor: grab !important; } html.owo-held, html.owo-held * { cursor: grabbing !important; }
+/* sheets */
+.modal { position: fixed; inset: 0; background: #1212126b; display: none; place-items: center; z-index: 40; padding: 24px; }
+.modal.on { display: grid; animation: fade .18s; }
+.sheet { background: var(--card); border-radius: 26px; padding: 26px; width: min(460px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; box-shadow: 0 24px 70px #0005; text-align: center; }
+.sheet.wide { width: min(620px, 100%); }
+.sheet h2 { margin: 0; font: 600 30px Caveat, cursive; color: var(--red); }
+.sheet h3 { margin: 4px 0 0; font-size: 19px; }
+.sheet p { margin: 10px 0 0; line-height: 1.45; }
+.sheet .m { color: var(--muted); font-size: 14px; }
+.sheet .btns { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+.sheet textarea, .sheet input[type=text] { width: 100%; margin-top: 10px; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; font: 14px Grotesk, system-ui, sans-serif; background: var(--bg); color: var(--ink); user-select: text; outline: 0; }
+.sheet textarea { height: 90px; resize: none; } .sheet textarea:focus, .sheet input:focus { border-color: var(--ink); }
+.hit { display: flex; gap: 12px; align-items: center; padding: 8px 12px 8px 8px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 5%, transparent); margin-top: 6px; cursor: pointer; text-align: left; }
+.hit:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.hit img { width: 96px; height: 54px; object-fit: cover; border-radius: 8px; flex: 0 0 auto; background: var(--line); }
+.hit b { font-weight: 500; font-size: 14.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .hit small { color: var(--muted); font-size: 12px; }
+.hit .pic { position: relative; flex: 0 0 auto; width: 96px; height: 54px; padding: 0; border: 0; border-radius: 8px; background: none; }
+.hit .pic i { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: #0000008c; color: #fff; font: 700 13px/30px Grotesk; text-indent: 2px; transition: background .15s, transform .15s; }
+.hit .pic:hover i { background: var(--red); transform: scale(1.12); }
+/* PREVIEW: the player over the search results */
+#look { z-index: 45; }
+#lkStage { position: relative; height: clamp(150px, calc(100vh - 410px), 230px); margin-top: 12px; border-radius: 16px; overflow: hidden; cursor: pointer; transition: height .2s; }
+#lkStage > * { position: absolute; inset: 0; width: 100%; height: 100%; } #lkStage video { object-fit: contain; opacity: 0; transition: opacity .25s; } #lkStage.film { background: #000; } #lkStage.film video { opacity: 1; } #lkStage.film #lkArt { visibility: hidden; }
+#lookBox h3 { font-size: 17px; margin-top: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#lkRow { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+#lkBar { flex: 1; min-width: 0; height: 18px; margin: 0; -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; --at: 0%; --got: 0%; }
+#lkBar::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--red) var(--at), color-mix(in srgb, var(--red) 35%, transparent) var(--at) var(--got), color-mix(in srgb, var(--ink) 22%, transparent) var(--got)); }
+#lkBar::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--red); } #lkBar:disabled { cursor: default; } #lkBar:disabled::-webkit-slider-thumb { opacity: .4; }
+#lookBox button:focus-visible { outline: 2px solid color-mix(in srgb, var(--red) 45%, transparent); outline-offset: 2px; }
+#lkNote { font-size: 20px; color: var(--muted); min-height: 28px; margin-top: 2px; }
+#lookBox .two { display: flex; gap: 10px; margin-top: 8px; } #lookBox .two button { flex: 1; white-space: nowrap; } #lookBox .two .red { flex: 1.8; }
+.pl { max-height: 300px; overflow-y: auto; text-align: left; margin-top: 6px; }
+.pl label { display: flex; gap: 10px; align-items: center; padding: 7px 2px; font-size: 14px; cursor: pointer; } .pl input { accent-color: var(--red); width: 17px; height: 17px; }
+.pl label.had { color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; justify-content: center; }
+.chip { padding: 8px 14px; border-radius: 18px; font-size: 14px; background: color-mix(in srgb, var(--ink) 6%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); cursor: pointer; }
+.chip.on { background: var(--red); border-color: var(--red); color: var(--onink); }
+.row { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.row .caps { width: 96px; flex: 0 0 auto; } .row .v { flex: 1; font-size: 14px; min-width: 0; } .row .v small { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row button { padding: 7px 13px; font-size: 13px; }
+.seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 99px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 7px 15px; font-size: 13px; background: transparent; color: var(--ink); font-weight: 500; }
+.seg button.on { background: var(--ink); color: var(--onink); font-weight: 700; }
+.switch { width: 46px; height: 26px; border-radius: 99px; background: var(--line); position: relative; cursor: pointer; flex: 0 0 auto; transition: background .15s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0004; transition: left .15s; }
+.switch.on { background: var(--red); } .switch.on::after { left: 23px; } .switch.locked { opacity: .45; }
+.shelfk { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 12px; } .shelfk img { width: 30px; height: 30px; } .shelfk .off { filter: grayscale(1); opacity: .35; }
+.link { color: var(--red); cursor: pointer; } .keep { width: 120px; height: 120px; }
+#upN { white-space: pre-wrap; text-align: left; font-size: 13px; max-height: 180px; overflow: auto; margin-top: 10px; color: var(--muted); }
+/* the tour: dark veil with a lit-up hole over the real buttons, OWO's bubble beside it */
+#tour { position: fixed; inset: 0; z-index: 50; opacity: 0; transition: opacity .25s; }
+#tour.on { opacity: 1; }
+#tour .hole { position: fixed; border-radius: 20px; box-shadow: 0 0 0 200vmax rgba(0,0,0,.68); outline: 2px solid var(--red); transition: all .32s cubic-bezier(.2,.8,.3,1); pointer-events: none; }
+[data-theme=dark] #tour .hole { box-shadow: 0 0 0 200vmax rgba(0,0,0,.78); }
+#tour .bub { position: fixed; width: min(440px, calc(100vw - 36px)); background: var(--card); border-radius: 22px; padding: 14px 18px 12px; box-shadow: 0 16px 50px #0006; transition: opacity .22s, transform .22s; }
+#tour .bub .hd { display: flex; align-items: center; gap: 6px; } #tour .bub .hd canvas { width: 52px; height: 52px; }
+#tour .bub .hd .hand { font-size: 25px; color: var(--red); flex: 1; line-height: 1.1; }
+#tour .bub p { margin: 4px 0 0; font-size: 14.5px; line-height: 1.45; opacity: .85; }
+#tour .bub .ac { display: flex; align-items: center; margin-top: 12px; gap: 8px; } #tour .bub .ac .sp { flex: 1; }
+#tipSlot .tip { margin-top: 14px; padding: 10px 10px 12px 16px; border-radius: 18px; background: color-mix(in srgb, var(--red) 7%, transparent); border: 1px solid color-mix(in srgb, var(--red) 35%, transparent); transition: opacity .2s; }
+#tipSlot .tip .hd { display: flex; align-items: center; gap: 6px; } #tipSlot .tip canvas { width: 48px; height: 48px; }
+#tipSlot .tip .hand { flex: 1; font-size: 23px; color: var(--red); } #tipSlot .tip .x { cursor: pointer; color: var(--muted); padding: 4px 8px; }
+#tipSlot .tip p { margin: 2px 0 0; font-size: 14px; line-height: 1.4; opacity: .85; } #tipSlot .tip .go { color: var(--red); font-weight: 700; font-size: 13.5px; cursor: pointer; margin-top: 8px; display: inline-block; }
+#toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 30px); background: var(--ink); color: var(--onink); padding: 11px 20px; border-radius: 99px; font-size: 14px; opacity: 0; transition: .25s; z-index: 60; pointer-events: none; max-width: 90vw; }
+#toast.on { opacity: 1; transform: translate(-50%, 0); }
+</style></head><body>
+<div class="glow top"></div><div class="glow bot"></div>
+<div id="app">
+  <div id="head">
+    <div class="top" id="topRow"><div id="dot"><i></i></div><h1 id="name">OWO TIK</h1><div class="gap"></div>
+      <button class="round" id="share" title="Share OWO TIK with a friend"><svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M-9 -1 L8 -8 L1 9 L-2 2 Z M-2 2 L8 -8"/></svg></button>
+      <button class="round" id="about" title="About, look and folders">i</button></div>
+    <div class="sub"><div class="hand" id="tagline">grab it, keep it.</div><div id="net"></div></div>
+    <div id="upStrip" onclick="upOpen()"><span id="upStripT"></span><b>Install →</b></div>
+  </div>
+
+  <div class="col" id="left">
+    <div class="card box" id="linkBox" data-ledge><input id="link" placeholder="Paste a link, or type a song" spellcheck="false" autocomplete="off"><button id="paste">Paste</button></div>
+    <div class="caps want">What do you want?</div>
+    <div class="tiles">
+      <div class="card tile" id="tVideo" data-ledge data-k="video"><canvas></canvas><b>Video</b><small>Best MP4</small></div>
+      <div class="card tile" id="tAudio" data-ledge data-k="audio"><canvas></canvas><b>Audio</b><small>MP3 + cover</small></div>
+      <div class="card tile" id="tPicture" data-ledge data-k="picture"><canvas></canvas><b>Picture</b><small>Full quality</small></div>
+    </div>
+    <button class="out" id="queueBtn">Queue it for free Wi-Fi</button>
+    <div id="tipSlot"></div>
+
+    <div class="card big" id="preview" data-ledge><canvas id="pArt"></canvas><h2 id="pTitle"></h2><div id="pInfo"></div><div id="pData"></div><div class="caps">data it will use</div>
+      <div class="acts"><button class="red" id="btnGo">Download</button><button class="out" id="btnLower">Lower</button><button class="txt" id="btnNo">No</button></div></div>
+
+    <div class="card big" id="prog" data-ledge><canvas id="gArt"></canvas><h2 id="gTitle"></h2><div class="bar"><i id="gFill"></i></div>
+      <div id="gInfo"></div><div class="hand" id="gFun"></div><div id="gSlow" style="display:none;color:var(--muted);font-size:12.5px;margin-top:4px">slow network: that's your connection (or the site), not TIK</div>
+      <div id="gBtns"><button id="btnOpen">Open</button><button class="out" id="btnShow">Show in folder</button></div>
+      <button class="txt" id="btnStop" style="margin-top:8px">Cancel</button></div>
+    <div id="status"></div>
+  </div>
+
+  <div class="col" id="right">
+    <div id="labBox" data-ledge style="display:none"></div>
+    <div class="shelfHead"><div class="caps">Your shelf</div><div class="hand">newest first</div></div>
+    <div id="shelf"></div>
+  </div>
+</div>
+<canvas id="stage"></canvas>
+
+<div class="modal" id="sheet"><div class="sheet" id="sheetBox"></div></div>
+<div class="modal" id="look"><div class="sheet wide" id="lookBox"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="groove.js"></script>
+<script>
+// ============================================================ basics
+const $ = q => document.querySelector(q);
+const api = () => window.pywebview.api;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtSize = b => b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const fmtTime = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const rnd = Math.random;
+const findLink = s => { const m = /https?:\/\/\S+/.exec(s || ''); return m ? m[0].replace(/[.,)"']+$/, '') : null; };
+let toastT;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 4500); }
+window.onerror = (m, s, l, c, err) => { try { api().crash_js(String(m), `${l}:${c}`, err && err.stack || ''); } catch (e) {} };
+let PERK = false, SOUND = true, THEME = 'system';
+const MOVING = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ============================================================ look: System / Light / Dark (+ the Studio Pass gold at 20 friends)
+const darkQ = matchMedia('(prefers-color-scheme: dark)');
+let P = {};
+function readPal() { const s = getComputedStyle(document.documentElement); for (const k of ['bg', 'card', 'ink', 'onink', 'muted', 'line', 'red', 'green', 'vinyl', 'holes', 'gold', 'blue', 'disc']) P[k] = s.getPropertyValue('--' + k).trim(); P.dark = document.documentElement.dataset.theme === 'dark'; }
+function applyTheme() {
+  const dark = THEME === 'dark' || (THEME === 'system' && darkQ.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  if (PERK) document.documentElement.dataset.perk = ''; else delete document.documentElement.dataset.perk;
+  readPal(); Art.all.forEach(a => a.dirty = true); drawPills();
+}
+darkQ.addEventListener('change', applyTheme);
+function alpha(c, a) { const h = (c || '#888888').replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map(x => x + x).join('') : h, 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+
+// ============================================================ sounds (the phone's own)
+const SND = {}; for (const n of ['paste', 'saved', 'saved_gold', 'shutter', 'failed', 'queued', 'fresh']) SND[n] = new Audio(`sounds/${n}.ogg`);
+function sound(n, vol = 1) { if (!SOUND) return; const a = SND[n === 'saved' && PERK ? 'saved_gold' : n]; if (!a) return; try { a.volume = vol; a.currentTime = 0; a.play().catch(() => {}); } catch (e) {} }
+
+// ============================================================ what OWO says (OwoLines.kt)
+const L = {
+  WORKING: ["tightening the bolts on every pixel 🔩", "drilling the bytes into place 🛠", "untangling the internet cables 🧶", "asking the server nicely. twice.",
+    "polishing each frame by hand ✨", "feeding the hamster that runs the Wi-Fi 🐹", "sweeping up loose bytes 🧹", "counting pixels… 1, 2, lots", "stitching the sound to the picture 🧵",
+    "OWO is carrying it home on his head 📦", "warming up the film projector 🎞", "teaching the bits to stand in a straight line", "wrapping your file in bubble wrap 🫧",
+    "screwing in the last few seconds 🪛", "blowing on it so it cools down 🌬", "ironing out the wrinkles in the video 👕", "oiling the download gears ⚙️",
+    "folding the video neatly so it fits 📐", "OWO is pedalling the server bicycle 🚲", "shaking the last bytes out of the bag 🛍", "hammering the frames flat 🔨",
+    "pouring the sound in slowly. no spills 🥤", "giving every pixel a fresh haircut 💈", "tuning the colours like a guitar 🎸", "packing it tighter than a taxi at rush hour 🚐",
+    "asking the cloud to hurry up ☁️", "stacking frames like chapati 🫓", "dusting off the old film reel 🎥", "glueing the seconds together 🧴", "OWO is double-checking the screws 🔧"],
+  short(t) { const c = (t || '').replace(/\s+/g, ' ').replace(/#\S+/g, '').trim() || 'that one'; return c.length <= 26 ? c : c.slice(0, 24).replace(/[ \-,.]+$/, '') + '…'; },
+  saved(k, title) { const t = L.short(title);
+    return k === 'audio' ? pick([`enjoy “${t}” 🎧`, `“${t}”… good taste ♪`, `“${t}” is in your music now. play it loud!`, `put “${t}” on repeat?`])
+      : k === 'picture' ? pick(['framed it! 📸', `nice shot: “${t}”`, 'straight into your pictures ✨'])
+      : pick([`“${t}” is on your shelf 🎬`, `grab some popcorn: “${t}” 🍿`, `“${t}”, saved and ready!`, 'your video is ready to watch 🎞']); },
+  milestone(n, title) { const t = L.short(title);
+    return n === 5 ? `5 downloads! “${t}” made it to #5 ✨` : n === 10 ? "10 downloads! you're a regular now 🎉" : n === 25 ? `25! “${t}” joins a proper collection`
+      : n === 50 ? '50 downloads!! the lab is proud of you 🧪' : n === 100 ? `100!!! you're a TIK legend. “${t}” is #100 👑` : n % 50 === 0 ? `${n} downloads! still going strong 💪`
+      : pick([`that's ${n}! “${t}” makes a fine #${n}`, `download #${n}: “${t}” ✨`, `${n} saved! the shelf is filling up`]); },
+  paste(u) { u = u.toLowerCase();
+    return u.includes('tiktok') ? pick(['ooh, a TikTok!', 'a TikTok! what are we grabbing?']) : u.includes('youtu') ? pick(['YouTube! video or song?', 'ooh, YouTube. song or video?'])
+      : u.includes('instagram') ? pick(['an Insta link, nice!', 'ooh, Instagram!']) : (u.includes('x.com') || u.includes('twitter')) ? "a post from X! let's see"
+      : (u.includes('facebook') || u.includes('fb.watch')) ? "a Facebook video? let's try!" : pick(['a link! pick video, audio or picture', 'got it! what shall we grab?']); },
+  failed: () => pick(['that one fought back… try again in a bit?', 'hmm, no luck. is the link private?', "oops! let's give it another go"]),
+  tap: () => pick(['hi!', 'hehe, that tickles', 'OWO at your service!', 'need something? paste a link!', 'o w o']),
+  wake: () => pick(['I was NOT asleep 👀', "huh? I'm up, I'm up!", 'five more minutes…']),
+  drop: () => pick(['wheee!', 'again! again!', 'I can fly!', 'whoa, careful!']),
+  queued: () => pick(["I'll grab it on free Wi-Fi 📶", 'saved for later. no data used!']),
+  fact: () => 'did you know? ' + pick(['the first YouTube video, “Me at the zoo”, is just 19 seconds long.', 'most films run at 24 frames every second.',
+    'an MP3 is about a tenth the size of the same song on a CD.', '“pixel” is short for “picture element”.', 'the first music video on MTV was “Video Killed the Radio Star”.',
+    'vinyl records usually spin at 33⅓ or 45 turns a minute.', 'early camera flashes burned magnesium powder, with a bang!', "shaking a Polaroid photo doesn't help it develop.",
+    'the first song played on Mars was by will.i.am, in 2012.', '1 GB holds about 250 songs.', 'TikTok has a Chinese sister app, Douyin. It came first, in 2016.',
+    'octopuses have three hearts.', "bananas are berries, but strawberries aren't.", 'a day on Venus is longer than its whole year.', 'sharks are older than trees.',
+    'sound travels about 4 times faster in water than in air.', 'sunlight takes about 8 minutes to reach Earth.', 'a group of flamingos is called a flamboyance.',
+    'butterflies taste with their feet.', 'koalas can sleep up to 20 hours a day.', "your phone's GPS corrects for Einstein's relativity to stay accurate.",
+    'the Eiffel Tower grows a few centimetres taller in summer heat.', 'the “@” sign was used by traders centuries before email.',
+    'honey found in ancient Egyptian tombs was still edible.', 'a bolt of lightning is hotter than the surface of the Sun.']),
+};
+
+// ============================================================ drawing helpers + a still DJ OWO (for empty film frames and the search sheet)
+function cream() { return P.dark ? '#F2EEE6' : '#FFFBF3'; }
+function oval(c, x0, y0, x1, y1) { c.beginPath(); c.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2); }
+function arcBox(c, x0, y0, x1, y1, start, sweep) { c.beginPath(); c.ellipse((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0, start * Math.PI / 180, (start + sweep) * Math.PI / 180); }
+function rrect(c, x, y, w, h, r) { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }
+function drawPortrait(c, cx, ground, r) {
+  const u = r / 13, cy = ground - 4 * u - r;
+  c.fillStyle = P.dark ? '#5A5650' : P.vinyl; for (const s of [-1, 1]) { oval(c, cx + s * r * .45 - 4 * u, ground - 5.8 * u, cx + s * r * .45 + 4 * u, ground - .6 * u); c.fill(); }
+  c.fillStyle = cream(); oval(c, cx - r * 1.08, cy - r, cx + r * 1.08, cy + r); c.fill();
+  c.lineWidth = 2.2 * u; c.lineCap = 'round'; c.strokeStyle = PERK ? '#B8860B' : P.dark ? '#6B665F' : '#2B2B2B'; arcBox(c, cx - r * 1.12, cy - r * 1.22, cx + r * 1.12, cy + r * .9, 200, 140); c.stroke();
+  c.fillStyle = PERK ? '#F2C14E' : P.red; for (const s of [-1, 1]) { rrect(c, cx + s * r * 1.02 - 3.6 * u, cy - r * .38, 7.2 * u, r * .66, 3 * u); c.fill(); }
+  const ey = cy - r * .12, eo = r * .36, er = r * .24; c.lineWidth = 1.8 * u; c.strokeStyle = c.fillStyle = '#1A1A1A';
+  for (const s of [-1, 1]) { c.beginPath(); c.arc(cx + s * eo, ey, er, 0, 7); c.stroke(); c.beginPath(); c.arc(cx + s * eo, ey + er * .1, er * .42, 0, 7); c.fill(); }
+  c.fillStyle = alpha(P.red, .35); for (const s of [-1, 1]) { oval(c, cx + s * r * .72 - 3 * u, ey + r * .22, cx + s * r * .72 + 3 * u, ey + r * .42); c.fill(); }
+  const my = cy + r * .32, mw = r * .26, mh = r * .16; c.strokeStyle = '#1A1A1A'; c.lineWidth = 1.6 * u; c.lineJoin = 'round'; c.beginPath();
+  c.moveTo(cx - mw, my); c.lineTo(cx - mw / 2, my + mh); c.lineTo(cx, my); c.lineTo(cx + mw / 2, my + mh); c.lineTo(cx + mw, my); c.stroke();
+}
+
+// ============================================================ MediaArt: film strip (video), vinyl record (audio), Polaroid (picture)
+class Art {
+  static all = new Set();
+  constructor(canvas, kind) { this.cv = canvas; this.c = canvas.getContext('2d'); this.kind = kind; this.img = null; this.progress = -2; this.spinning = false;
+    this.develop = 1; this.caption = ''; this.cover = false; this.queued = false; this.angle = 0; this.scroll = 0; this.dirty = true; Art.all.add(this); }
+  set(o) { Object.assign(this, o); this.dirty = true; return this; }
+  setImg(src) { if (!src) { this.img = null; this.dirty = true; return; } const im = new Image(); im.onload = () => { this.img = im; this.dirty = true; }; im.src = src; }
+  developIn(ms = 2200) { const t0 = performance.now(); const go = t => { this.develop = Math.max(0, Math.min(1, 1 - Math.pow(1 - (t - t0) / ms, 2.4))); this.dirty = true; if (t - t0 < ms) requestAnimationFrame(go); else this.develop = 1; }; this.develop = 0; requestAnimationFrame(go); }
+  tick(dt) {
+    if (!this.cv.isConnected) { Art.all.delete(this); return; }
+    if (this.spinning) { this.angle = (this.angle + dt * .2) % 360; this.scroll += dt * .045; this.dirty = true; }
+    if (!this.dirty) return; this.dirty = false;
+    const dpr = devicePixelRatio || 1, W = this.cv.clientWidth, H = this.cv.clientHeight; if (!W || !H) { this.dirty = true; return; }
+    if (this.cv.width !== Math.round(W * dpr) || this.cv.height !== Math.round(H * dpr)) { this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); }
+    const c = this.c; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); this.W = W; this.H = H;
+    if (this.kind === 'video') this.film(c); else if (this.kind === 'audio' && this.cover && this.img) this.sleeve(c); else if (this.kind === 'audio') this.vinyl(c); else this.polaroid(c);
+    if (this.queued) { c.setLineDash([5, 4]); c.lineWidth = 1.5; c.strokeStyle = alpha(P.ink, .5); rrect(c, 1, 1, W - 2, H - 2, 10); c.stroke(); c.setLineDash([]); }
+  }
+  crop(c, im, x, y, w, h) { const sa = im.width / im.height, da = w / h; let sx = 0, sy = 0, sw = im.width, sh = im.height;
+    if (sa > da) { sw = im.height * da; sx = (im.width - sw) / 2; } else { sh = im.width / da; sy = (im.height - sh) / 2; } c.drawImage(im, sx, sy, sw, sh, x, y, w, h); }
+  film(c) {
+    const w = this.W, h = Math.min(this.H, w * .62), top = (this.H - h) / 2;
+    c.fillStyle = P.vinyl; rrect(c, 0, top, w, h, 6); c.fill(); c.save(); c.clip();
+    const hole = h * .075, gap = h * .17, off = this.scroll % gap; c.fillStyle = P.holes;
+    for (let x = -off + gap * .3; x < w; x += gap) { rrect(c, x, top + h * .05, hole * 1.3, hole, 1.5); c.fill(); rrect(c, x, top + h * .95 - hole, hole * 1.3, hole, 1.5); c.fill(); }
+    const fh = h * .66, fy = top + h * .17, fw = fh * 1.3, fg = h * .06, foff = (this.scroll * .9) % (fw + fg);
+    let i = 0;
+    for (let fx = -foff + fg; fx < w; fx += fw + fg, i++) {
+      if (this.img) { c.globalAlpha = i % 2 ? .88 : 1; this.crop(c, this.img, fx, fy, fw, fh); c.globalAlpha = 1; }
+      else { c.fillStyle = '#2A2A2A'; c.fillRect(fx, fy, fw, fh); c.save(); c.beginPath(); c.rect(fx, fy, fw, fh); c.clip(); drawPortrait(c, fx + fw / 2, fy + fh * .98, fh * .3); c.restore(); }
+    }
+    c.restore();
+    if (this.progress >= 0) { c.fillStyle = P.red; c.fillRect(0, top + h - 3, w * this.progress / 100, 3); }
+  }
+  sleeve(c) { const s = Math.min(this.W, this.H) * .96, x = (this.W - s) / 2, y = (this.H - s) / 2;
+    c.save(); c.shadowColor = alpha('#000000', P.dark ? .5 : .25); c.shadowBlur = 8; c.shadowOffsetY = 2.5; c.fillStyle = P.card; rrect(c, x, y, s, s, 8); c.fill(); c.restore();
+    c.save(); rrect(c, x, y, s, s, 8); c.clip(); this.crop(c, this.img, x, y, s, s); c.restore(); c.lineWidth = 1; c.strokeStyle = alpha(P.dark ? '#ffffff' : '#000000', .1); rrect(c, x, y, s, s, 8); c.stroke(); }
+  vinyl(c) {
+    const s = Math.min(this.W, this.H), arm = this.progress > -2, cx = arm ? this.W / 2 - s * .06 : this.W / 2, cy = this.H / 2, rad = s * .46;
+    const groove = P.dark ? '#000000' : '#ffffff';
+    c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 9; c.shadowOffsetY = 3; c.fillStyle = P.disc; c.beginPath(); c.arc(cx, cy, rad, 0, 7); c.fill(); c.restore();
+    c.lineWidth = .8; c.strokeStyle = alpha(groove, P.dark ? .09 : .07); for (let g = rad * .94; g > rad * .42; g -= rad * .045) { c.beginPath(); c.arc(cx, cy, g, 0, 7); c.stroke(); }
+    c.lineWidth = rad * .5; c.strokeStyle = alpha(groove, .06); for (const a of [-60, 120]) { c.beginPath(); c.arc(cx, cy, rad * .7, a * Math.PI / 180, (a + 30) * Math.PI / 180); c.stroke(); }
+    const lr = rad * .36; c.save(); c.translate(cx, cy); c.rotate(this.angle * Math.PI / 180);
+    if (this.img) { c.beginPath(); c.arc(0, 0, lr, 0, 7); c.clip(); this.crop(c, this.img, -lr, -lr, lr * 2, lr * 2); }
+    else { c.fillStyle = P.red; c.beginPath(); c.arc(0, 0, lr, 0, 7); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = `700 ${lr * .42}px Grotesk`; c.fillText('OWO', 0, -lr * .28); }
+    c.restore(); c.fillStyle = P.bg; c.beginPath(); c.arc(cx, cy, s * .025, 0, 7); c.fill();
+    if (arm) { const px = cx + rad * 1.02, py = cy - rad * .95, t = Math.max(0, this.progress) / 100, hr = rad * (.92 - .5 * t), ha = (-25 + 40 * t) * Math.PI / 180, hx = cx + hr * Math.cos(ha), hy = cy + hr * Math.sin(ha);
+      c.lineCap = 'round'; c.lineWidth = 3; c.strokeStyle = '#B9B5AE'; c.beginPath(); c.moveTo(px, py); c.lineTo(hx, hy); c.stroke();
+      c.fillStyle = '#8E8A83'; c.beginPath(); c.arc(px, py, 6, 0, 7); c.fill(); c.fillStyle = P.red; c.beginPath(); c.arc(hx, hy, 4.5, 0, 7); c.fill(); }
+  }
+  polaroid(c) {
+    const pw = Math.min(this.W * .96, this.H * .84), ph = pw / .84, x0 = (this.W - pw) / 2, y0 = (this.H - ph) / 2, m = pw * .07, iw = pw - 2 * m;
+    c.save(); c.shadowColor = alpha('#000000', P.dark ? .5 : .25); c.shadowBlur = 8; c.shadowOffsetY = 2.5; c.fillStyle = '#fff'; c.fillRect(x0, y0, pw, ph); c.restore();
+    c.lineWidth = 1; c.strokeStyle = '#DDD9D1'; c.strokeRect(x0, y0, pw, ph);
+    if (this.img) { c.save(); c.filter = `saturate(${this.develop})`; this.crop(c, this.img, x0 + m, y0 + m, iw, iw); c.restore();
+      if (this.develop < 1) { c.fillStyle = alpha('#2B2B2B', .9 * (1 - this.develop)); c.fillRect(x0 + m, y0 + m, iw, iw); } }
+    else { c.fillStyle = '#2B2B2B'; c.fillRect(x0 + m, y0 + m, iw, iw);
+      if (this.spinning) { const t = this.angle / 360 * 6.28, gx = x0 + m + iw / 2 + iw * .25 * Math.cos(t), gy = y0 + m + iw / 2 + iw * .25 * Math.sin(t * .7);
+        const g = c.createRadialGradient(gx, gy, 0, gx, gy, iw * .6); g.addColorStop(0, 'rgba(128,122,112,.33)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x0 + m, y0 + m, iw, iw); } }
+    if (this.caption) { c.fillStyle = '#1A1A1A'; c.textAlign = 'center'; c.font = `600 ${pw * .12}px Caveat`; let cap = this.caption; if (c.measureText(cap).width > pw * .9) cap = cap.slice(0, 18) + '…';
+      c.fillText(cap, x0 + pw / 2, y0 + ph - (ph - (pw - m)) * .32); }
+    if (this.progress >= 0 && !this.img) { c.fillStyle = P.red; c.fillRect(x0 + m, y0 + m + iw + 4, iw * this.progress / 100, 2); }
+  }
+}
+
+// ============================================================ DJ OWO (Owo.kt). On a computer the whole window is his stage:
+// he walks along the tops of the cards and the window's bottom edge, hops between them, and can be picked up and dropped anywhere.
+// D = the preview's dance floor { cv, song }: OWO dances beside the record there. Without it: DJ OWO on the whole window
+function makeOwo(D) {
+  const cv = D ? D.cv : $('#stage'), c = cv.getContext('2d'), S = D ? 1.5 : 1.25, d = v => v * S, body = d(13), ROOM = D ? 2.15 : 1.5;   // a dancer needs space for his arms
+  let W = D ? cv.clientWidth : innerWidth, H = D ? cv.clientHeight : innerHeight;
+  // where he may stand: beside the name, beside the tagline/pill, the top of each card, the window's bottom edge
+  function floors() {
+    if (D) { const side = (W - H) / 2, b = H - d(8); return side > 0 ? [{ id: 'l', l: 0, r: side, b }, { id: 'r', l: W - side, r: W, b }] : []; }   // either side of the record
+    const out = [], R = e => e.getBoundingClientRect(), vis = e => e && e.offsetParent !== null;
+    const t = R($('#name')), sh = R($('#share')), row = R($('#topRow')), tg = R($('#tagline')), n = R($('#net'));
+    out.push({ id: 'head', l: t.right + 10, r: sh.left - 2, b: row.bottom });
+    out.push({ id: 'pill', l: Math.max(tg.right, n.right) + 10, r: W - 4, b: n.bottom });
+    const colTop = R($('#app')).top + R($('#head')).height;
+    document.querySelectorAll('[data-ledge]').forEach(e => { if (!vis(e)) return; const r = R(e);
+      if (r.top < colTop + 8 || r.top > H - 30 || r.width < 30) return;
+      out.push({ id: e.id || e.dataset.k, l: r.left + 8, r: r.right - 8, b: r.top + 1 }); });
+    out.push({ id: 'ground', l: 6, r: W - 6, b: H - 5 });
+    return out.filter(f => f.r - f.l >= body * 3.2 && f.b > body * 3);
+  }
+  let FL = [];
+  const hideOf = () => $('#about').getBoundingClientRect();
+  // ---- speech
+  let speech = '', speechT = -1, speechDur = 0, held = '';
+  function say(text) {
+    if (!text) return;
+    if (!onStage) { held = text; return; }
+    speech = text; speechT = 0; speechDur = Math.min(6.5, Math.max(2.8, 2.4 + text.length * .055));
+  }
+  function sayHeld() { if (held) { const h = held; held = ''; setTimeout(() => say(h), 900); } }
+  // ---- where he is
+  let x = -1, gy = -1, target = -1, floor = 'head', face = -1, onStage = false, clock = 0;
+  let hopT = -1, hx0 = 0, hy0 = 0, hx1 = 0, hy1 = 0, hopTo = '', hopLift = 16;
+  let nextBlink = 2, blinkT = -1, nextGlance = 3, look = 0, lookTo = 0, lookDown = 0, nextStroll = 5, jumpT = -1, waveT = -1;
+  let pressed = false, dragging = false, downX = 0, downY = 0, dragX = 0, dragG = 0, swing = 0, lastDragX = 0;
+  let fallT = -1, fx0 = 0, fg0 = 0, fx1 = 0, fg1 = 0, fallFloor = '', fallDur = .4, landT = -1;
+  let act = '', actT = 0, actReady = false, nextAct = 9, busy = false, bitEvery = 0, holo = [];
+  const bits = [];
+  const cur = () => FL.find(f => f.id === floor);
+  const lo = () => (cur()?.l ?? 0) + body * ROOM, hi = () => (cur()?.r ?? W) - body * ROOM;
+  let memories = () => [];
+  let talk = () => {};
+
+  function enter() {
+    if (onStage) return;
+    FL = floors(); const f = FL[0]; if (!f) return;
+    onStage = true; floor = f.id; gy = f.b; face = -1; sayHeld();
+    if (!MOVING) { x = (lo() + hi()) / 2; target = x; return; }
+    if (D) { face = 1; x = -body * .9; target = lo() + (hi() - lo()) * .7; return; }
+    const h = hideOf(); x = h.left + h.width / 2; target = lo() + (hi() - lo()) * (.5 + rnd() * .4);
+  }
+  function react(what) {
+    if (!onStage || !MOVING) return;
+    if (what === 'paste') { endAct(); lookTo = -.8; lookDown = 1; nextGlance = 1.5; bits.push(bit(x + body * .6, '!', P.red, 1, d(10))); }
+    if (what === 'saved') { endAct(); jumpT = 0; startAct('cheer'); }
+    if (what === 'failed') { endAct(); startAct('facepalm'); }
+  }
+  function setBusy(on) { if (busy === on) return; busy = on; if (on) { endAct(); target = x; } else lookDown = 0; }
+  const bit = (bx, glyph, color, life, rise) => ({ x: bx, glyph, color, life, rise, t: 0 });
+
+  // ---- pointer: only OWO himself can be grabbed; everything else clicks through
+  const at = e => { if (!D) return [e.clientX, e.clientY]; const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  const covered = () => !D && !!document.querySelector('.modal.on');
+  const stop = new AbortController(), on = (t, f) => addEventListener(t, f, { capture: true, signal: stop.signal });
+  const near = (ex, ey) => MOVING && onStage && hopT < 0 && fallT < 0 && Math.abs(ex - x) < body * 1.9 && Math.abs(ey - (gy - body * 1.3)) < body * 1.9;
+  on('pointerdown', e => { const [ex, ey] = at(e); if (e.button !== 0 || covered() || !near(ex, ey)) return;
+    pressed = true; downX = ex; downY = ey; e.preventDefault(); e.stopPropagation(); });
+  on('pointermove', e => { const [ex, ey] = at(e);
+    if (!pressed) { if (covered()) { if (!$('#look').classList.contains('on')) document.documentElement.classList.remove('owo-near'); } else document.documentElement.classList.toggle('owo-near', near(ex, ey)); return; }
+    if (!dragging && Math.hypot(ex - downX, ey - downY) > 5) { dragging = true; endAct(); jumpT = waveT = -1; lookDown = 0; lastDragX = x; dragX = x; dragG = gy; document.documentElement.classList.add('owo-held'); }
+    if (dragging) { dragX = Math.min(W - body * 1.3, Math.max(body * 1.3, ex)); dragG = Math.min(H + body * .5, Math.max(body * 2.4, ey + body * 2.2)); }
+  });
+  let eatClick = false;
+  on('pointerup', e => {
+    if (!pressed) return; e.stopPropagation(); eatClick = true; setTimeout(() => eatClick = false, 50);
+    if (dragging) { dragging = false; landOn(dragX, dragG, true); }
+    else { const napping = act === 'nap'; endAct(); jumpT = 0; waveT = napping ? -1 : 0; if (napping) bits.push(bit(x, '!', P.red, .9, d(12)));
+      face = rnd() < .5 ? -1 : 1; talk(napping ? L.wake() : rnd() < 1 / 3 ? L.tap() : ''); }
+    pressed = false; document.documentElement.classList.remove('owo-held');
+  });
+  on('click', e => { if (eatClick) { e.stopPropagation(); e.preventDefault(); } });
+  function landOn(fromX, fromG, chatty) {      // falls onto the floor below, or the nearest one
+    FL = floors(); if (!FL.length) return;
+    const cost = f => { const out = fromX < f.l ? f.l - fromX : fromX > f.r ? fromX - f.r : 0; const below = f.b - fromG; return out * 3 + (below >= -body ? below * .6 : -below * 2); };
+    const f = FL.reduce((a, b) => cost(b) < cost(a) ? b : a);
+    fx0 = fromX; fg0 = fromG; fx1 = Math.min(f.r - body * ROOM, Math.max(f.l + body * ROOM, fromX)); fg1 = f.b; fallFloor = f.id;
+    fallDur = Math.min(.7, Math.max(.18, .18 + Math.sqrt(Math.abs(fg1 - fg0) / d(300)) * .4)); fallT = 0;
+    if (chatty && rnd() < 1 / 3) talk(L.drop());
+  }
+
+  // ---- the preview's dance: while the music plays he dances to its own beat, and now and then somersaults over the record
+  let party = false, crossIn = 3, mood = 0, moodFor = 99, lost = 0, pep = 0, stepN = 0, heardAt = -1, slow = 2, thump = 0;   // mood 0: a sad song, he sways. 1: a groove, he steps. 2: a party
+  const ear = { beats: 0, mood: 0, sure: 0, hit: 0, bpm: 0 };
+  const move = () => Math.floor(stepN / 8) % (mood === 2 ? 3 : 2), beat = () => Math.PI * (stepN % 48);          // 0 two-step, 1 arms in the air, 2 jumping; whole steps land on beats
+  function setParty(on) { if (party === on) return; party = on; if (act) endAct(); crossIn = 3; }
+  function groove(dt) {
+    listen(dt);
+    crossIn -= dt; bitEvery -= dt; lookDown = mood === 0 ? .5 : 0;
+    face = Math.floor(stepN / 4) % 2 === 0 ? 1 : -1; lookTo = face * (mood === 0 ? .25 : .6);
+    if (bitEvery <= 0) { bitEvery = (.7 + rnd() * .4) * (mood === 0 ? 2.6 : 1); bits.push(bit(x + (rnd() - .5) * body * 2, pick(['♪', '♫', '♬']), pick([P.red, P.gold, P.blue]), 1.6, d(44))); }
+    if (mood === 0) crossIn = Math.max(crossIn, 2.5);                                     // no somersaults at a heartbreak
+    else if (crossIn <= 0) { crossIn = (mood === 2 ? 4 : 8) + rnd() * 3; const o = FL.find(f => f.id !== floor); if (o) hopToFloor(o); }
+  }
+  function listen(dt) {                                                                   // his steps follow the song's beat; how he moves follows how it feels
+    const on = !!(D.song && D.song(ear)); lost = on && ear.sure > .35 ? 0 : lost + dt; moodFor += dt;
+    const want = lost > 4 ? 0 : lost > 0 ? mood : ear.mood > (mood === 2 ? .54 : .66) ? 2 : ear.mood > (mood >= 1 ? .32 : .42) ? 1 : 0;   // no clear beat: sway rather than guess
+    if (want !== mood && moodFor > 4) { mood = want; moodFor = 0; }
+    pep += Math.max(-dt * 1.3, Math.min(dt * 1.3, mood - pep)); thump = Math.max(thump - dt * 6, on ? ear.hit * ear.mood : 0);
+    const bpm = on && ear.bpm > 0 ? ear.bpm : 60;
+    if (mood === 0) { if (bpm / slow > 56) slow *= 2; else if (slow > 1 && bpm / slow < 26) slow /= 2; stepN += bpm / 60 / slow * dt; heardAt = -1; return; }   // one slow lean every second or two
+    const half = bpm > 150 ? .5 : 1, b = ear.beats * half;
+    stepN += !on || heardAt < 0 || Math.abs(b - heardAt) > .5 ? bpm / 60 * half * dt : Math.max(0, b - heardAt); heardAt = on ? b : -1;
+    if (on) { let off = (b - Math.floor(b)) - (stepN - Math.floor(stepN)); off -= Math.round(off); stepN += off * Math.min(1, dt * 2.5); }      // land on the beat
+  }
+
+  // ---- life
+  function step(dt) {
+    clock += dt; const napping = act === 'nap';
+    nextBlink -= dt; if (nextBlink <= 0 && !napping) { blinkT = 0; nextBlink = 2.5 + rnd() * 2.5; if (rnd() < .2) nextBlink = .35; }
+    if (blinkT >= 0) { blinkT += dt; if (blinkT > .16) blinkT = -1; }
+    nextGlance -= dt; if (nextGlance <= 0 && !act && !busy) { lookTo = pick([-1, -.5, 0, 0, .5, 1]); lookDown = 0; nextGlance = 1.5 + rnd() * 3; }
+    look += (lookTo - look) * Math.min(1, dt * 6);
+    bits.forEach(b => b.t += dt); for (let i = bits.length - 1; i >= 0; i--) if (bits[i].t > bits[i].life) bits.splice(i, 1);
+    if (jumpT >= 0) { jumpT += dt; if (jumpT > .45) jumpT = -1; }
+    if (waveT >= 0) { waveT += dt; if (waveT > 1.1) waveT = -1; }
+    if (speechT >= 0) { speechT += dt; if (speechT > speechDur) { speechT = -1; speech = ''; } }
+    if (!onStage) return;
+    if (landT >= 0) { landT += dt; if (landT > .3) landT = -1; }
+    if (dragging) { swing += ((lastDragX - dragX) * .9 - swing) * Math.min(1, dt * 8); lastDragX = dragX; lookTo = 0; return; }
+    if (fallT >= 0) { fallT += dt / fallDur; if (fallT >= 1) { fallT = -1; x = fx1; gy = fg1; floor = fallFloor; target = x; landT = 0; swing = 0; nextStroll = 3; } return; }
+    if (hopT >= 0) { const f = FL.find(o => o.id === hopTo); if (f) hy1 = f.b; hopT += dt / (party ? .9 : .6); if (hopT >= 1) { hopT = -1; x = hx1; gy = hy1; floor = hopTo; target = x; } return; }
+    const f = cur();
+    if (!f || x < f.l - body || x > f.r + body) { landOn(x, gy, false); return; }   // his card went away, moved or scrolled off: he drops to the next one
+    gy = f.b;
+    if (target > hi()) target = Math.max(lo(), hi()); if (target < lo()) target = Math.min(hi(), lo());
+    if (party && Math.abs(target - x) < 1) return groove(dt);
+    if (busy) { lookTo = -.6; lookDown = 1; }
+    else if (!act && Math.abs(target - x) < 1 && jumpT < 0) { nextAct -= dt;
+      if (nextAct <= 0) { const hr = new Date().getHours(), pool = ['hum', 'snap', 'dj']; if (memories().length) pool.push('memories'); if (hr >= 22 || hr < 5) pool.push('nap', 'nap'); startAct(pick(pool)); } }
+    if (act) runAct(dt);
+    if (!act && !busy && Math.abs(target - x) < 1) {
+      nextStroll -= dt;
+      if (nextStroll <= 0) { nextStroll = 6 + rnd() * 8;
+        const others = FL.filter(o => o.id !== floor).sort((a, b) => Math.hypot(a.b - gy, (a.l + a.r) / 2 - x) - Math.hypot(b.b - gy, (b.l + b.r) / 2 - x)).slice(0, 3);
+        if (others.length && rnd() < .45) hopToFloor(pick(others)); else target = lo() + rnd() * Math.max(0, hi() - lo()); }
+    }
+    const dx = target - x;
+    if (Math.abs(dx) >= 1) { face = dx < 0 ? -1 : 1; if (!act) lookTo = face; x += Math.max(-d(40) * dt, Math.min(d(40) * dt, dx)); }
+  }
+  function hopToFloor(f) {
+    hx0 = x; hy0 = gy; hopTo = f.id;
+    hx1 = f.l + body * ROOM + rnd() * Math.max(0, f.r - f.l - body * ROOM * 2); hy1 = f.b; hopLift = d(16) + Math.max(0, hy0 - hy1) * .35; hopT = 0;
+    face = hx1 < x ? -1 : 1; lookTo = face;
+  }
+  function startAct(a) {
+    act = a; actT = 0; bitEvery = .2; actReady = true;
+    if (a === 'memories') { holo = memories().slice().sort(() => rnd() - .5).slice(0, 3); if (!holo.length) { endAct(); return; }
+      const room = d(46); target = x - lo() >= room ? x : Math.min(hi(), lo() + room); actReady = false; }
+  }
+  function endAct() { act = ''; actReady = false; nextAct = 8 + rnd() * 7; lookDown = 0; }
+  function runAct(dt) {
+    if (!actReady) { if (Math.abs(target - x) < 1) { actReady = true; face = -1; } else return; }
+    actT += dt; bitEvery -= dt;
+    if (act === 'hum') { if (bitEvery <= 0 && actT < 4) { bitEvery = .55 + rnd() * .25; bits.push(bit(x + (rnd() - .5) * body, pick(['♪', '♫', '♪', '♬']), rnd() < .5 ? P.red : P.gold, 1.8, d(40))); } if (actT > 4.6) endAct(); }
+    else if (act === 'memories') { lookTo = -1; if (actT > 5) endAct(); }
+    else if (act === 'snap') { lookTo = 0; if (actT > 2.6) endAct(); }
+    else if (act === 'dj') { if (bitEvery <= 0 && actT > .6 && actT < 3.2) { bitEvery = .7; bits.push(bit(x + face * body * 1.4, pick(['♪', '♫']), P.blue, 1.4, d(30))); } if (actT > 3.8) endAct(); }
+    else if (act === 'nap') { if (bitEvery <= 0) { bitEvery = .9; bits.push(bit(x + body * .7, pick(['z', 'Z', 'z']), P.muted, 2.2, d(30))); } if (actT > 9) endAct(); }
+    else if (act === 'cheer') { if (bitEvery <= 0 && actT < .8) { bitEvery = .12; bits.push(bit(x + (rnd() - .5) * body * 3, '✦', pick([P.gold, P.red, P.blue]), .9, d(22))); } if (actT > 1.4) endAct(); }
+    else if (act === 'facepalm') { if (actT > 1.8) endAct(); }
+  }
+
+  // ---- drawing
+  function arm(cx, cy, r, side, a) { const len = r * .85, sx = cx + side * r * .92, sy = cy + r * .38, ex = sx + side * Math.cos(a) * len, ey = sy - Math.sin(a) * len;
+    c.lineCap = 'round'; c.lineWidth = d(3.4); c.strokeStyle = cream(); c.beginPath(); c.moveTo(sx, sy); c.lineTo(ex, ey); c.stroke();
+    c.fillStyle = cream(); c.beginPath(); c.arc(ex, ey, d(2.8), 0, 7); c.fill(); if (!P.dark) { c.lineWidth = d(1); c.strokeStyle = 'rgba(0,0,0,.22)'; c.stroke(); } }
+  function draw() {
+    const dpr = devicePixelRatio || 1;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    if (!onStage || gy < 0) return;
+    c.save();
+    if (!D && !dragging && fallT < 0 && hopT < 0) { const h = hideOf(); c.beginPath(); c.rect(0, 0, W, H); c.arc(h.left + h.width / 2, h.top + h.height / 2, h.width / 2 + d(1.5), 0, 7, true); c.clip('evenodd'); }
+    const r = body, hopping = hopT >= 0, walking = !hopping && Math.abs(target - x) >= 1 && fallT < 0 && !dragging;
+    let cxBase = x, ground = gy, lift = 0;
+    if (dragging) { cxBase = dragX; ground = dragG; }
+    if (fallT >= 0) { const t = fallT * fallT; cxBase = fx0 + (fx1 - fx0) * fallT; ground = fg0 + (fg1 - fg0) * t; }
+    if (hopping) { cxBase = hx0 + (hx1 - hx0) * hopT; ground = hy0 + (hy1 - hy0) * hopT; lift = Math.sin(Math.PI * hopT) * (party ? Math.min(d(76), H * .5) : hopLift); }
+    const dancing = party && MOVING && !hopping && !walking && !dragging && fallT < 0, bt = dancing ? Math.sin(beat()) : 0, mv = move();
+    const hop = jumpT >= 0 ? Math.sin(Math.PI * jumpT / .45) * d(12) : dancing && mv === 2 ? Math.abs(bt) * d(11) * Math.max(0, Math.min(1, pep - 1)) : 0, bob = walking ? Math.abs(Math.sin(clock * 9)) * d(1.8) : 0;
+    const napping = act === 'nap' && actReady, breathe = !MOVING || walking ? 0 : napping ? Math.sin(clock * 1.3) * .06 : Math.sin(clock * 2.4) * .035;
+    const tapFoot = busy && !walking, djBob = dancing && mv !== 2 ? Math.abs(bt) * d(2.6) * Math.min(1.3, pep) : act === 'dj' && actReady && actT > .4 && actT < 3.4 ? Math.abs(Math.sin(actT * 9)) * d(1.6) : 0;
+    const cx = cxBase, cy = ground - d(4) - r - hop - bob - lift - djBob, airborne = dragging || fallT >= 0;
+    c.textAlign = 'center';
+    for (const b of bits) { const f = b.t / b.life, zz = b.glyph.toLowerCase() === 'z'; c.font = `700 ${d(zz ? 11 + 5 * f : 12 + 4 * f)}px Grotesk`;
+      c.fillStyle = alpha(b.color, Math.max(0, Math.min(1, f < .15 ? f / .15 : 1 - (f - .15) / .85)));
+      c.fillText(b.glyph, b.x + (zz ? f * d(14) : Math.sin(b.t * 5) * d(4)), cy - r * .7 - f * b.rise); }
+    if (act === 'memories' && actReady && holo.length) drawHolo(cx, cy, r);
+    if (!airborne) { c.fillStyle = alpha('#000000', P.dark ? .45 : .12); const sw = r * Math.max(.4, .95 - (hop + lift) / d(40)); oval(c, cx - sw, ground - d(2.2), cx + sw, ground + d(1.8)); c.fill(); }
+    const stp = walking ? Math.sin(clock * 9) * d(2.5) : 0, tap = tapFoot ? Math.abs(Math.sin(clock * 10)) * d(2.2) : 0;
+    c.fillStyle = P.dark ? '#5A5650' : P.vinyl;
+    [-1, 1].forEach((side, i) => { const fx = cx + side * r * .45 + (i === 0 ? stp : -stp);
+      const up = airborne ? -d(1.5) + (dragging ? Math.sin(clock * 8 + i * 2) * d(1.6) : 0) : (hop > 0 || lift > 0) ? (hop + lift) * .7 : walking && (i === 0) === (stp > 0) ? Math.abs(stp) * .6 : tapFoot && i === 1 ? tap : dancing ? Math.max(0, bt * side) * d(3.6) * Math.min(1, pep) : 0;
+      const fy = ground - d(3.2) - up; oval(c, fx - d(4), fy - d(2.6), fx + d(4), fy + d(2.6)); c.fill(); });
+    c.save();
+    const humming = act === 'hum' && actT < 4.2, rot = (a, px, py) => { c.translate(px, py); c.rotate(a * Math.PI / 180); c.translate(-px, -py); };
+    const sc = (sx, sy, px, py) => { c.translate(px, py); c.scale(sx, sy); c.translate(-px, -py); };
+    if (dancing) { rot(bt * (mv === 1 && mood > 0 ? 13 : 8), cx, ground); if (thump > 0) sc(1 + thump * .07, 1 - thump * .09, cx, ground); }   // his knees feel every drum
+    if (hopping && party) rot((hx1 < hx0 ? -360 : 360) * hopT, cx, cy);                                                                      // somersault
+    if (humming) rot(Math.sin(actT * 4.4) * 7, cx, ground);
+    if (act === 'facepalm') rot(-6 * face, cx, ground);
+    if (dragging) rot(Math.max(-28, Math.min(28, swing * .6)) + Math.sin(clock * 5) * 3, cx, cy - r);
+    if (landT >= 0) { const q = Math.sin(Math.PI * landT / .3) * .16; sc(1 + q, 1 - q, cx, ground); }
+    sc(1 - breathe * .6, 1 + breathe, cx, cy + r);
+    c.fillStyle = cream(); oval(c, cx - r * 1.08, cy - r, cx + r * 1.08, cy + r); c.fill();
+    if (!P.dark || (party && hopping)) { c.lineWidth = d(1.2); c.strokeStyle = P.dark ? 'rgba(0,0,0,.45)' : 'rgba(0,0,0,.22)'; c.stroke(); }
+    c.lineWidth = d(2.2); c.lineCap = 'round'; c.strokeStyle = PERK ? '#B8860B' : P.dark ? '#6B665F' : '#2B2B2B'; arcBox(c, cx - r * 1.12, cy - r * 1.22, cx + r * 1.12, cy + r * .9, 200, 140); c.stroke();
+    c.fillStyle = PERK ? '#F2C14E' : P.red; for (const s of [-1, 1]) { rrect(c, cx + s * r * 1.02 - d(3.6), cy - r * .38, d(7.2), r * .66, d(3)); c.fill(); }
+    const fx = cx + look * r * .22 + face * r * .06, ey = cy - r * .12 + lookDown * r * .08, eo = r * .36, er = r * .24, ink = '#1A1A1A';
+    const dreamy = dancing && mood === 0, happy = (dancing && !dreamy) || (hopping && party) || humming || (act === 'memories' && actReady) || act === 'cheer' || (act === 'dj' && actT > .3), shut = (napping || act === 'facepalm') && !airborne;
+    for (const s of [-1, 1]) { const ex = fx + s * eo; c.lineWidth = d(1.8); c.strokeStyle = c.fillStyle = ink;
+      if (airborne) { c.beginPath(); c.arc(ex, ey, er * 1.15, 0, 7); c.stroke(); c.beginPath(); c.arc(ex, ey, er * .3, 0, 7); c.fill(); }
+      else if (happy) { arcBox(c, ex - er, ey - er * .6, ex + er, ey + er * 1.2, 200, 140); c.stroke(); }
+      else if (dreamy) { arcBox(c, ex - er, ey - er * .9, ex + er, ey + er * .7, 25, 130); c.stroke(); }                 // eyes closed, lost in it
+      else if (shut) { c.beginPath(); c.moveTo(ex - er, ey + er * .2); c.lineTo(ex + er, ey + er * .2); c.stroke(); }
+      else if (blinkT >= 0) { c.beginPath(); c.moveTo(ex - er, ey); c.lineTo(ex + er, ey); c.stroke(); }
+      else { c.beginPath(); c.arc(ex, ey, er, 0, 7); c.stroke(); c.beginPath(); c.arc(ex + look * er * .35, ey + er * (.1 + .3 * lookDown), er * .42, 0, 7); c.fill(); } }
+    c.fillStyle = alpha(P.red, happy ? .55 : .35); for (const s of [-1, 1]) { oval(c, fx + s * r * .72 - d(3), ey + r * .22, fx + s * r * .72 + d(3), ey + r * .42); c.fill(); }
+    c.lineWidth = d(1.6); c.lineJoin = 'round'; c.strokeStyle = c.fillStyle = ink;
+    const my = cy + r * .32, talking = speechT >= 0 && speechT <= Math.min(3, .35 + speech.length * .045) && Math.floor(speechT * 8) % 2 === 0;
+    if (airborne) { c.beginPath(); c.arc(fx, my + r * .1, r * .13, 0, 7); c.stroke(); }
+    else if (talking && !napping) { oval(c, fx - r * .16, my - r * .02, fx + r * .16, my + r * .26); c.fill(); }
+    else if (napping) { c.beginPath(); c.arc(fx, my + r * .08, r * .08, 0, 7); c.stroke(); }
+    else { const mw = r * .26, mh = r * (hop > d(4) || act === 'cheer' ? .26 : .16); c.beginPath(); c.moveTo(fx - mw, my); c.lineTo(fx - mw / 2, my + mh); c.lineTo(fx, my); c.lineTo(fx + mw / 2, my + mh); c.lineTo(fx + mw, my); c.stroke(); }
+    if (airborne) { arm(cx, cy, r, -1, .9 + Math.sin(clock * 9) * .3); arm(cx, cy, r, 1, .9 + Math.sin(clock * 9 + 2) * .3); }
+    else if (waveT >= 0) arm(cx, cy, r, face, (45 + 28 * Math.sin(waveT * 14)) * Math.PI / 180);
+    else if (hopping && party) { arm(cx, cy, r, -1, 1.1); arm(cx, cy, r, 1, 1.1); }
+    else if (dreamy) { arm(cx, cy, r, -1, .05 + .12 * bt); arm(cx, cy, r, 1, .05 - .12 * bt); }
+    else if (dancing) { const [a, b] = mv === 0 ? [.3 + .8 * bt, .3 - .8 * bt] : mv === 1 ? [1.25 + .3 * bt, 1.25 - .3 * bt] : [.2 + Math.abs(bt), .2 + Math.abs(bt)]; arm(cx, cy, r, -1, a); arm(cx, cy, r, 1, b); }
+    else if (act === 'cheer') { arm(cx, cy, r, -1, 1.2 + .2 * Math.sin(actT * 16)); arm(cx, cy, r, 1, 1.2 + .2 * Math.sin(actT * 16 + 1)); }
+    else if (act === 'facepalm') drawPalm(fx, ey, r, er);
+    else if (act === 'snap') drawCamera(cx, cy, r);
+    else if (act === 'dj' && actReady) drawDeck(cx, cy, r);
+    c.restore(); c.restore();
+    if (speechT >= 0 && speech) drawSpeech(cx, cy, r);
+  }
+  function drawPalm(fx, ey, r, er) { const t = Math.min(1, actT / .25); c.fillStyle = cream(); const y0 = ey - er * 1.4 + (1 - t) * r, y1 = ey + er * 1.2 + (1 - t) * r, x0 = fx - r * .62, x1 = fx + r * .2;
+    rrect(c, x0, y0, x1 - x0, y1 - y0, d(4)); c.fill(); c.lineWidth = d(1); c.strokeStyle = 'rgba(0,0,0,.3)'; c.stroke();
+    for (let i = 1; i <= 2; i++) { const lx = x0 + (x1 - x0) * i / 3; c.beginPath(); c.moveTo(lx, y0 + d(1.5)); c.lineTo(lx, y0 + (y1 - y0) * .45); c.stroke(); } }
+  function drawCamera(cx, cy, r) {
+    const up = Math.min(1, actT / .35) * (actT > 1.9 ? Math.max(0, 1 - (actT - 1.9) / .3) : 1);
+    if (up > 0) { const camY = cy + r * .9 - up * r * .95; c.fillStyle = '#2A2A2A'; rrect(c, cx - r * .75, camY - r * .42, r * 1.5, r * .84, d(3)); c.fill(); c.fillRect(cx + r * .25, camY - r * .58, r * .35, r * .2);
+      c.fillStyle = '#555'; c.beginPath(); c.arc(cx, camY, r * .3, 0, 7); c.fill(); c.fillStyle = P.blue; c.beginPath(); c.arc(cx, camY, r * .17, 0, 7); c.fill();
+      c.fillStyle = P.red; c.beginPath(); c.arc(cx - r * .55, camY - r * .24, r * .07, 0, 7); c.fill(); }
+    const ft = actT - 1; if (ft >= 0 && ft <= .35) { const f = ft / .35; c.fillStyle = `rgba(255,255,255,${.85 * (1 - f)})`; c.beginPath(); c.arc(cx, cy - r * .1, r * (.6 + 1.8 * f), 0, 7); c.fill(); }
+    const pt = actT - 1.25; if (pt >= 0 && pt <= 1.35) { const f = pt / 1.35, px = cx + face * r * (1.1 + .6 * f), py = cy - r * .4 - f * d(18);
+      c.save(); c.translate(px, py); c.rotate(face * (8 + 14 * f) * Math.PI / 180); c.fillStyle = `rgba(255,255,255,${1 - f * f})`; c.fillRect(-r * .45, -r * .55, r * .9, r * 1.1);
+      c.fillStyle = alpha(P.blue, .8 * (1 - f * f)); c.fillRect(-r * .36, -r * .46, r * .72, r * .68); c.restore(); }
+  }
+  function drawDeck(cx, cy, r) { const dx = cx + face * r * .15, dy = cy + r * .78;
+    c.fillStyle = '#2A2A2A'; rrect(c, dx - r * 1.05, dy - r * .28, r * 2.1, r * .6, d(3)); c.fill(); c.fillStyle = '#0E0E0E'; oval(c, dx - r * .78, dy - r * .26, dx + r * .5, dy + r * .2); c.fill();
+    c.fillStyle = P.red; c.beginPath(); c.arc(dx - r * .14, dy - r * .03, r * .12, 0, 7); c.fill();
+    const a = actT * 900 * Math.PI / 180; c.lineWidth = d(.8); c.strokeStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.moveTo(dx - r * .14, dy - r * .03); c.lineTo(dx - r * .14 + Math.cos(a) * r * .55, dy - r * .03 + Math.sin(a) * r * .2); c.stroke();
+    const hx = dx - r * .14 + Math.sin(actT * 11) * r * .32; c.lineCap = 'round'; c.lineWidth = d(3.2); c.strokeStyle = cream(); c.beginPath(); c.moveTo(cx - face * r * .8, cy + r * .3); c.lineTo(hx, dy - r * .12); c.stroke();
+    c.fillStyle = cream(); c.beginPath(); c.arc(hx, dy - r * .12, d(2.6), 0, 7); c.fill(); }
+  function drawHolo(cx, cy, r) {
+    const t = actT, on = t < .35 ? (Math.floor(t * 30) % 2 === 0 ? t / .35 : .2) : t > 4.6 ? Math.max(0, Math.min(1, (5 - t) / .4)) : 1; if (on <= 0) return;
+    const w = d(38), h = d(27), right = cx - r * 1.35, top = cy - r * 1.05 - h * .35;
+    c.fillStyle = alpha(P.blue, .16 * on); c.beginPath(); c.moveTo(cx - r * .9, cy + r * .25); c.lineTo(right, top); c.lineTo(right, top + h); c.closePath(); c.fill();
+    const img = holo[Math.min(holo.length - 1, Math.floor(t / 1.4))];
+    c.save(); rrect(c, right - w, top, w, h, d(4)); c.clip(); c.globalAlpha = .78 * on;
+    if (img && img.complete && img.width) { const sa = img.width / img.height, da = w / h; let sx = 0, sy = 0, sw = img.width, sh = img.height; if (sa > da) { sw = img.height * da; sx = (img.width - sw) / 2; } else { sh = img.width / da; sy = (img.height - sh) / 2; } c.drawImage(img, sx, sy, sw, sh, right - w, top, w, h); }
+    c.globalAlpha = 1; c.fillStyle = alpha(P.blue, .35 * on); c.fillRect(right - w, top, w, h);
+    c.fillStyle = `rgba(255,255,255,${.12 * on})`; for (let sy = top + (t * d(10)) % d(3); sy < top + h; sy += d(3)) c.fillRect(right - w, sy, w, d(.8));
+    c.restore(); c.lineWidth = d(1.2); c.strokeStyle = alpha(P.blue, .9 * on); rrect(c, right - w, top, w, h, d(4)); c.stroke();
+    if (t >= 1 && t <= 2.4) { const f = (t - 1) / 1.4; c.font = `${d(10)}px Grotesk`; c.textAlign = 'center'; c.fillStyle = alpha(P.red, (1 - f) * on); c.fillText('♥', right - w / 2 + d(6), top - f * d(12)); }
+    arm(cx, cy, r, -1, .35);
+  }
+  function wrap(text, maxW) { const words = text.split(' '), lines = []; let l = '';
+    for (const w of words) { const t = l ? l + ' ' + w : w; if (c.measureText(t).width > maxW && l) { lines.push(l); l = w; } else l = t; } if (l) lines.push(l); return lines; }
+  function drawSpeech(cx, cy, r) {
+    c.font = `600 ${d(17)}px Caveat`; const maxW = Math.max(d(120), Math.min(300, W * .3)), lines = wrap(speech, maxW), lh = d(17) * .95;
+    const tw = Math.max(...lines.map(l => c.measureText(l).width)), padX = d(10), padY = d(6), tail = d(7), bw = tw + padX * 2, bh = lines.length * lh + padY * 2, headY = cy - r * .4;
+    const cands = [[cx - r * 1.5 - tail - bw, headY - bh / 2], [cx - bw / 2, cy - r * 1.35 - tail - bh], [cx + r * 1.5 + tail, headY - bh / 2], [cx - bw + r, cy + r + tail + d(4)]];
+    const R = e => e.getBoundingClientRect(), avoid = [R($('#name')), R($('#about')), R($('#share'))];
+    const cost = ([bx, by]) => { let k = 0; if (bx < 0) k += -bx * 40; if (bx + bw > W) k += (bx + bw - W) * 40; if (by < 0) k += -by * 40; if (by + bh > H) k += (by + bh - H) * 40;
+      for (const a of avoid) { const ox = Math.max(0, Math.min(bx + bw, a.right) - Math.max(bx, a.left)), oy = Math.max(0, Math.min(by + bh, a.bottom) - Math.max(by, a.top)); k += ox * oy; } return k; };
+    let bi = 0; cands.forEach((cd, i) => { if (cost(cd) < cost(cands[bi])) bi = i; });
+    let [bx, by] = cands[bi]; bx = Math.max(2, Math.min(W - bw - 2, bx)); by = Math.max(2, Math.min(H - bh - 2, by));
+    const a = Math.max(0, Math.min(1, Math.min(speechT / .18, (speechDur - speechT) / .3))), pop = .85 + .15 * Math.min(1, speechT / .18);
+    c.save(); c.translate(bx + bw / 2, by + bh / 2); c.scale(pop, pop); c.translate(-(bx + bw / 2), -(by + bh / 2)); c.globalAlpha = a;
+    rrect(c, bx, by, bw, bh, d(12));
+    let tx, ty;
+    if (bi === 0) { tx = bx + bw; ty = Math.max(by + d(8), Math.min(by + bh - d(8), headY)); c.moveTo(tx - 1, ty - d(5)); c.lineTo(tx + tail, ty + 1); c.lineTo(tx - 1, ty + d(5)); }
+    else if (bi === 1) { tx = Math.max(bx + d(12), Math.min(bx + bw - d(12), cx)); ty = by + bh; c.moveTo(tx - d(5), ty - 1); c.lineTo(tx, ty + tail); c.lineTo(tx + d(5), ty - 1); }
+    else if (bi === 2) { tx = bx; ty = Math.max(by + d(8), Math.min(by + bh - d(8), headY)); c.moveTo(tx + 1, ty - d(5)); c.lineTo(tx - tail, ty + 1); c.lineTo(tx + 1, ty + d(5)); }
+    else { tx = Math.max(bx + d(12), Math.min(bx + bw - d(12), cx - r * .3)); ty = by; c.moveTo(tx - d(5), ty + 1); c.lineTo(tx + d(2), ty - tail); c.lineTo(tx + d(5), ty + 1); }
+    c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = d(8); c.shadowOffsetY = d(2); c.fillStyle = P.card; c.fill('nonzero'); c.shadowColor = 'transparent';
+    c.lineWidth = d(1.2); c.strokeStyle = alpha(P.red, .55); c.stroke();
+    c.fillStyle = P.ink; c.textAlign = 'left'; c.textBaseline = 'top'; lines.forEach((l, i) => c.fillText(l, bx + padX, by + padY + i * lh)); c.textBaseline = 'alphabetic';
+    c.restore();
+  }
+  let last = 0, flTick = 0;
+  function frame(t) {
+    const dt = last ? Math.min(.05, (t - last) / 1000) : 0; last = t;
+    if (D && !cv.isConnected) { stop.abort(); document.documentElement.classList.remove('owo-near', 'owo-held'); return; }   // the preview closed
+    W = D ? cv.clientWidth : innerWidth; H = D ? cv.clientHeight : innerHeight;
+    try {
+      if ((flTick -= dt) <= 0) { FL = floors(); flTick = .1; }
+      if (MOVING) step(dt); else if (onStage) { const f = cur(); if (f) gy = f.b; }
+      draw();
+    } catch (e) { console.log('owo', e); }
+    if (!D) for (const a of Art.all) a.tick(dt * 1000);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return { enter, say, react, busy: setBusy, party: setParty, feels: () => ({ ...ear, dance: mood, party }), set memories(f) { memories = f; }, set talk(f) { talk = f; } };
+}
+const owo = makeOwo();
+
+// ============================================================ the page (MainActivity.kt)
+const link = $('#link');
+const tiles = {}; document.querySelectorAll('.tile').forEach(t => { tiles[t.dataset.k] = new Art(t.querySelector('canvas'), t.dataset.k); t.onclick = () => check(t.dataset.k, t.dataset.k === 'video' ? BEST : 0); });
+const pArt = new Art($('#pArt'), 'video'), gArt = new Art($('#gArt'), 'video');
+let BEST = 9999, STEPS = [2160, 1440, 1080, 720, 480, 360];
+let kind = '', h = 0, url = '', title = '', key = '', previewThumb = '', gotH = 0, recheck = false, plChecked = '', goAction = null, lastClip = '', metered = false;
+function say(s) { $('#status').textContent = s || ''; }
+let lastSay = 0;
+function owoSay(t, force) { const now = Date.now(); if (!t || (!force && now - lastSay < 20000)) return; lastSay = now; owo.say(t); }
+owo.talk = t => owoSay(t);
+
+link.addEventListener('input', () => { $('#paste').textContent = link.value.trim() ? '✕' : 'Paste'; });
+link.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const t = link.value.trim(); if (!t) return; if (!findLink(t)) searchSheet(t, 'audio'); else say('Pick video, audio or picture.'); });
+$('#paste').onclick = async () => {
+  if (link.value.trim()) { link.value = ''; $('#paste').textContent = 'Paste'; cancelChoice(''); link.focus(); return; }
+  const c = findLink(await api().clip());
+  if (c) { used('share'); link.value = c; lastClip = c; $('#paste').textContent = '✕'; sound('paste'); owo.react('paste'); owoSay(L.paste(c)); say('Pasted. Pick video, audio or picture.'); } else say('No link on the clipboard.');
+};
+// a link copied in the browser is waiting when you come back to the window (the phone's clipboard autofill)
+addEventListener('focus', async () => {
+  let c = null; try { c = findLink(await api().clip()); } catch (e) { return; }
+  if (c && c !== lastClip && !link.value.trim()) { link.value = c; $('#paste').textContent = '✕'; sound('paste', .6); owo.react('paste'); owoSay(L.paste(c)); say('Link from your clipboard. Pick video, audio or picture.'); }
+  if (c) lastClip = c;
+});
+function cancelChoice(msg) { kind = ''; $('#preview').classList.remove('on'); say(msg); }
+$('#btnNo').onclick = () => cancelChoice('Cancelled. Nothing downloaded.');
+$('#btnGo').onclick = () => goAction ? goAction() : go();
+$('#btnLower').onclick = () => { const now = gotH || h; check('video', STEPS.find(s => s < now) || BEST, true); };
+$('#queueBtn').onclick = () => queueIt();
+
+async function check(k, height, lowering = false) {
+  recheck = lowering; if (k !== 'video') used(k); if (lowering) used('lower');
+  const typed = link.value.trim();
+  if (!lowering && k !== 'picture' && !findLink(typed) && typed.length >= 2) return searchSheet(typed, k);   // SONG SEARCH: words, not a link
+  const u = findLink(typed); if (!u) return say('Paste a link first.');
+  if (k !== 'picture' && !lowering && u !== plChecked && await api().is_playlist(u)) return checkPlaylist(k, height, u);
+  kind = k; h = height; url = u; title = ''; key = ''; previewThumb = ''; goAction = null; gotH = 0;
+  $('#preview').classList.add('on'); $('#preview').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  pArt.set({ kind: k, img: null, spinning: true, progress: -2, caption: '', develop: k === 'picture' ? 0 : 1 });
+  $('#pTitle').textContent = 'Checking the link…'; $('#pInfo').textContent = 'asking the site what it would send'; $('#pData').textContent = '…';
+  $('#btnGo').style.display = $('#btnLower').style.display = 'none'; say('');
+  if (k === 'picture') {
+    const p = await api().probe('picture', 0, u); if (kind !== k || url !== u) return;
+    title = p.title; key = p.key;
+    if (p.url) { pArt.setImg(p.url); pArt.developIn(); }
+    return show(p.title, p.url ? (p.upgraded ? 'Found a bigger original · ' : '') + p.ctype : 'No full picture in the post: the largest cover picture instead',
+      p.bytes ? '≈ ' + fmtSize(p.bytes) : p.url ? 'unknown' : 'small', p.already);
+  }
+  let probed = false;
+  api().quick(u).then(q => { if (!q || probed || url !== u || kind !== k) return; if (q.title) $('#pTitle').textContent = q.title; if (q.thumb) { pArt.setImg(q.thumb); previewThumb = q.thumb; } $('#pInfo').textContent = 'checking size and quality…'; });
+  const p = await api().probe(k, height, u); probed = true;
+  if (kind !== k || url !== u) return;
+  if (p.error) return probeFailed(u, p);
+  title = p.title; key = p.key; gotH = p.height || 0;
+  if (p.thumb) { previewThumb = p.thumb; pArt.setImg(p.thumb); }
+  const info = [p.secs ? 'Length ' + fmtTime(p.secs) : '', k === 'video' && p.height ? `${p.height}p` + (height === BEST ? ' (the best it has)' : '') : '',
+    k === 'audio' && p.mp3 ? 'MP3 ≈ ' + fmtSize(p.mp3) + ' on disk' : ''].filter(Boolean).join('  ·  ');
+  show(p.title, info, p.bytes ? '≈ ' + fmtSize(p.bytes) : 'unknown', p.already);
+}
+function show(t, info, data, before) {
+  if (!kind) return;
+  goAction = null; pArt.set({ spinning: false }); if (kind === 'picture') pArt.set({ caption: 'ready?' });
+  $('#pTitle').textContent = t; $('#pInfo').textContent = info; $('#pData').textContent = data;
+  $('#btnLower').style.display = kind === 'video' && (gotH === 0 || gotH > STEPS[STEPS.length - 1]) ? '' : 'none';
+  $('#btnGo').textContent = kind !== 'video' ? 'Download' : gotH ? `Get ${gotH}p` : h === BEST ? 'Get best' : `Get ≤${h}p`;
+  if (before && !recheck) ask('Already on your shelf', `You got this ${kind} on ${before}.\n\nDownload it again anyway?`, 'Download again', 'Skip',
+    () => { $('#btnGo').style.display = ''; }, () => cancelChoice('Skipped. No data used.'));
+  else $('#btnGo').style.display = '';
+}
+function probeFailed(u, p) {
+  pArt.set({ spinning: false, progress: -2 }); $('#btnLower').style.display = 'none';
+  if (p.code === 'photos') {
+    $('#pTitle').textContent = 'Photos, not a video'; $('#pInfo').textContent = p.error; $('#pData').textContent = 'no video here';
+    goAction = () => check('picture', 0); $('#btnGo').textContent = 'Get the picture'; $('#btnGo').style.display = ''; owoSay('ooh, a photo post!', true); return;
+  }
+  $('#pTitle').textContent = "That link didn't work"; $('#pInfo').textContent = p.error; $('#pData').textContent = 'no data used'; $('#btnGo').style.display = 'none';
+  owo.react('failed'); sound('failed', .8);
+  setTimeout(() => failSheet(u, p.code, p.error), 600);
+}
+async function go() {
+  if (!kind) return;
+  const k = kind;
+  await api().save(k, url, h, title, key, '', k === 'picture' ? '' : previewThumb);
+  const w = await api().where();
+  cancelChoice(`Started. Saving to ${w[k]}.`); link.value = ''; $('#paste').textContent = 'Paste'; watch();
+}
+function queueIt() {
+  used('queue');
+  const u = findLink(link.value); if (!u) return say('Paste a link first.');
+  sheet(`<h3 style="font-size:24px">Queue for free Wi-Fi</h3><p class="m">It downloads by itself next time this computer is on free Wi-Fi. No data used now.</p><div class="btns">
+    ${[['video', 'Video'], ['audio', 'Audio'], ['picture', 'Picture'], ['auto', 'Whichever works']].map(([k, n]) => `<button class="${k === 'auto' ? 'out' : ''}" data-q="${k}">${n}</button>`).join('')}
+    <button class="txt" data-close>Not now</button></div>`);
+  document.querySelectorAll('[data-q]').forEach(b => b.onclick = async () => { closeSheet(); const n = await api().enqueue(b.dataset.q, u, ''); sound('queued'); owoSay(L.queued(), true);
+    link.value = ''; $('#paste').textContent = 'Paste'; cancelChoice(`Queued (${n} waiting). It downloads by itself on free Wi-Fi.`); refreshShelf(); });
+}
+
+// ------------------------------------------------------------ live progress: the reel rolls, the record spins, the Polaroid develops
+let watching = false, seenSeq = null, sawWork = false, funAt = 0, funIdx = 0;
+const COLORS = () => [P.red, P.gold, P.blue, P.green, '#B57BFF', '#FF8A3D', '#2FB8B8', '#FF6FA8'];
+function funLine() { const now = Date.now(); if ($('#gFun').textContent && now - funAt < 7000) return; funAt = now;
+  funIdx = (funIdx + 1 + Math.floor(rnd() * (L.WORKING.length - 1))) % L.WORKING.length; const f = $('#gFun');
+  f.style.opacity = 0; setTimeout(() => { f.textContent = L.WORKING[funIdx]; f.style.color = COLORS()[funIdx % 8]; f.style.opacity = 1; }, 220); }
+async function watch() { if (watching) return; watching = true; try { while (await tick()) await new Promise(r => setTimeout(r, 400)); } finally { watching = false; } }
+async function tick() {
+  let j; try { j = await api().job(); } catch (e) { return true; }
+  if (seenSeq === null) seenSeq = j.seq;
+  if (j.seq !== seenSeq) { seenSeq = j.seq; if (sawWork) await endProgress(j); sawWork = false; }
+  if (j.state === 'work') {
+    sawWork = true;
+    const pr = $('#prog'); if (!pr.classList.contains('on')) { pr.classList.add('on'); pr.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+    if (gArt.url !== j.url) { gArt.set({ kind: j.kind, img: null, url: j.url, develop: j.kind === 'picture' ? 0 : 1 }); if (j.kind !== 'picture' && j.thumb) gArt.setImg(j.thumb); $('#gFun').textContent = ''; }
+    gArt.set({ spinning: true, progress: j.pct }); $('#dot').classList.add('live'); owo.busy(true);
+    $('#gBtns').classList.remove('on'); $('#btnStop').style.display = '';
+    $('#gTitle').textContent = j.title + (j.waiting ? `  (+${j.waiting} waiting)` : '');
+    $('#gFill').style.width = Math.max(0, j.pct) + '%';
+    $('#gInfo').textContent = j.pct < 0 ? ({ audio: 'Spinning up', picture: 'Developing' }[j.kind] || 'Rolling') + '…' : j.pct + '%';
+    funLine(); slowNote(j.bps); return true;
+  }
+  return j.waiting > 0;
+}
+let slowSince = 0;
+function slowNote(bps) {           // under 100 KB/s for 8 s: say whose fault it is (never TIK's, obviously)
+  if (bps == null) return; const now = Date.now();
+  if (bps < 100 * 1024) { if (!slowSince) slowSince = now; } else slowSince = 0;
+  $('#gSlow').style.display = slowSince && now - slowSince >= 8000 ? '' : 'none';
+}
+async function endProgress(j) {
+  slowSince = 0; $('#gSlow').style.display = 'none';
+  $('#gFun').textContent = ''; $('#dot').classList.remove('live'); owo.busy(false); $('#btnStop').style.display = 'none';
+  gArt.set({ spinning: false, progress: -2, url: '' });
+  if (j.state === 'done') {
+    $('#gFill').style.width = '100%'; $('#gInfo').textContent = `Saved to ${j.where} ✓`; $('#gTitle').textContent = j.title;
+    $('#gBtns').classList.add('on'); $('#btnOpen').onclick = () => api().open_file(j.file); $('#btnShow').onclick = () => api().show_file(j.file);
+    sound(j.kind === 'picture' ? 'shutter' : 'saved'); owo.react('saved');
+    const lb = await api().lab(); const n = lb.video.n + lb.audio.n + lb.picture.n;
+    owoSay(n > 0 && n % 5 === 0 ? L.milestone(n, j.title) : L.saved(j.kind, j.title), true);
+    say(`Saved ✓  ${j.msg}`);
+    setTimeout(async () => { if ($('#sheet').classList.contains('on') || $('#dot').classList.contains('live')) return;
+      const b = await api().brag_due(); if (b) return bragSheet(b); if (await api().tip_due()) tipSheet(); }, 4000);
+    setTimeout(async () => { const s = await refreshShelf(); const it = s.find(x => x.path === j.file);
+      if (it && it.thumb && (j.kind === 'picture' || !gArt.img)) { gArt.setImg(it.thumb); if (j.kind === 'picture') gArt.developIn(); } }, 1200);
+  } else {
+    $('#gInfo').textContent = 'Stopped';
+    if (j.state === 'fail') { sound('failed', .8); owo.react('failed'); owoSay(L.failed(), true); say('Failed: ' + j.msg); setTimeout(() => failSheet(j.url, j.code, j.msg), 600); }
+    else say('Cancelled. Nothing saved.');
+    setTimeout(() => { if (!$('#dot').classList.contains('live')) $('#prog').classList.remove('on'); }, 3500);
+  }
+}
+$('#btnStop').onclick = () => api().cancel();
+
+// ------------------------------------------------------------ network pill + the queue button (a hotspot costs data)
+function drawPills() { const n = $('#net'); if (!n || !P.red) return;
+  n.textContent = metered ? '●  Hotspot or metered: downloads cost data' : '●  Free Wi-Fi: download away';
+  const col = metered ? P.red : P.green; n.style.color = col; n.style.background = alpha(col, .1);
+  $('#queueBtn').style.display = metered ? 'block' : 'none'; }
+async function refreshNet() { try { metered = (await api().net()).metered; } catch (e) {} drawPills(); }
+
+// ------------------------------------------------------------ shelf + your lab
+let labOpen = false, shelfMem = [];
+owo.memories = () => shelfMem;
+async function refreshShelf() {
+  let rows = []; try { rows = await api().shelf(); } catch (e) {}
+  const box = $('#shelf'); box.innerHTML = '';
+  shelfMem = rows.filter(r => r.thumb).slice(0, 8).map(r => { const i = new Image(); i.src = r.thumb; return i; });
+  if (!rows.length) box.innerHTML = '<div id="empty" class="hand" style="grid-column:1/-1">Empty for now. Your first download lands here.</div>';
+  rows.forEach(r => {
+    const it = document.createElement('div'); it.className = 'item';
+    const cvs = document.createElement('canvas'); it.appendChild(cvs);
+    const a = new Art(cvs, r.kind === 'auto' ? 'video' : r.kind).set({ queued: !!r.queued, cover: true });
+    if (r.kind === 'picture') { a.caption = r.queued ? 'waiting…' : shortDate(r.date); const rot = [-3, 2, -1.5, 3][(r.title || '').length % 4]; cvs.style.transform = `rotate(${rot}deg)`; it.style.setProperty('--rot', rot + 'deg'); }
+    if (r.thumb) a.setImg(r.thumb);
+    if (r.group && r.count > 1) it.insertAdjacentHTML('beforeend', `<div class="badge">▤ ${r.count}</div>`);
+    if (r.kind !== 'picture' || r.queued || r.group) it.insertAdjacentHTML('beforeend', `<div style="color:${r.queued ? 'var(--muted)' : 'inherit'}">${esc(r.queued ? 'Waiting for Wi-Fi' : r.group && r.count > 1 ? r.group : r.title)}</div>`);
+    it.title = r.queued ? r.url : r.title;
+    it.onclick = () => r.queued ? say('Waiting for free Wi-Fi: it downloads by itself.') : r.group && r.count > 1 ? stackSheet(r.group) : api().open_file(r.path).then(ok => ok || say("Couldn't open it. Maybe it was deleted."));
+    box.appendChild(it);
+  });
+  try { drawLab(await api().lab()); } catch (e) {}
+  return rows;
+}
+function shortDate(s) { try { const d = new Date(s.replace(' ', 'T')); return d.getDate() + ' ' + d.toLocaleString('en', { month: 'short' }); } catch (e) { return ''; } }
+function labVibe(l) {
+  const r = [['video', l.video.n], ['audio', l.audio.n], ['picture', l.picture.n]].sort((a, b) => b[1] - a[1]), all = l.video.n + l.audio.n + l.picture.n, [fav, big] = r[0];
+  if (!all) return ['the lab is waiting for its first sample', 'var(--muted)'];
+  if (all >= 6 && r[1][1] * 3 >= big * 2) return ["a bit of everything: the lab's all-rounder ⚗", 'var(--green)'];
+  if (fav === 'video') return [big >= 50 ? 'the reel archivist: a cinema on your desk 🎬' : big >= 10 ? 'a true film buff, rolling reel after reel 🎞' : 'a film buff in the making 🎬', 'var(--red)'];
+  if (fav === 'audio') return [big >= 50 ? 'a full jukebox: the DJ booth is yours 🎧' : big >= 10 ? 'a crate digger with fine taste 💿' : 'a playlist in the making 🎵', 'var(--gold)'];
+  return [big >= 50 ? 'the gallery curator: every wall is full 🖼' : big >= 10 ? 'a keen eye, frame after frame 📸' : 'a little gallery in the making 📸', 'var(--blue)'];
+}
+function drawLab(l) {
+  const all = l.video.n + l.audio.n + l.picture.n, box = $('#labBox');
+  box.style.display = all ? '' : 'none'; if (!all) return;
+  const part = (n, w1, w, col) => n ? `<b style="color:${col}">${n.toLocaleString()}</b> ${n === 1 ? w1 : w}` : '';
+  if (!labOpen) box.innerHTML = `<div id="labStrip"><div class="hand">your lab</div><span>${[part(l.video.n, 'video', 'videos', 'var(--red)'), part(l.audio.n, 'song', 'songs', 'var(--gold)'), part(l.picture.n, 'picture', 'pictures', 'var(--blue)')].filter(Boolean).join('  ·  ')}</span><span style="margin:0;flex:0">▾</span></div>`;
+  else { const col = (n, w, c, b) => `<div><div class="n" style="color:${c}">${n.toLocaleString()}</div><div class="w" style="color:${c}">${w}</div><div class="sz">${b ? fmtSize(b) : '-'}</div></div>`;
+    box.innerHTML = `<div class="card" id="labCard"><div class="hand" style="font-size:24px">your lab</div><div class="cols">${col(l.video.n, 'VIDEOS', 'var(--red)', l.video.bytes)}${col(l.audio.n, 'SONGS', 'var(--gold)', l.audio.bytes)}${col(l.picture.n, 'PICS', 'var(--blue)', l.picture.bytes)}</div>
+      <div class="hand" style="font-size:22px;margin-top:8px;text-align:center;color:${labVibe(l)[1]}">${labVibe(l)[0]}</div>
+      <div class="tot">${all.toLocaleString()} saved · ${fmtSize(l.video.bytes + l.audio.bytes + l.picture.bytes)} on this computer</div>
+      ${l.waited && l.waited.n ? `<div class="tot" style="color:var(--green);margin-top:4px">${fmtSize(l.waited.bytes)} waited for free Wi-Fi: kept off your hotspot data ✓</div>` : ''}</div>`; }
+  box.firstElementChild.onclick = () => { used('lab'); labOpen = !labOpen; drawLab(l); };
+}
+async function stackSheet(group) {
+  const rows = await api().stack(group);
+  sheet(`<div class="hand m" style="font-size:20px">from the playlist</div><h3>${esc(group)}</h3><div class="pl" id="stk"></div><div class="btns"><button class="txt" data-close>Close</button></div>`);
+  const b = $('#stk'); if (!rows.length) b.innerHTML = '<p class="m">Nothing left: the files were deleted.</p>';
+  rows.forEach(r => { const e = document.createElement('label'); e.textContent = '▶  ' + r.title; e.onclick = () => api().open_file(r.path); b.appendChild(e); });
+}
+
+// ============================================================ sheets
+function sheet(html, wide) { const m = $('#sheet'), b = $('#sheetBox'); b.className = 'sheet' + (wide ? ' wide' : ''); b.innerHTML = html; m.classList.add('on');
+  b.querySelectorAll('[data-close]').forEach(x => x.onclick = closeSheet); b.scrollTop = 0; }
+function closeSheet() { $('#sheet').classList.remove('on'); }
+$('#sheet').addEventListener('mousedown', e => { if (e.target.id === 'sheet') closeSheet(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !tourEnd) { if (LOOK) LOOK.close(); else closeSheet(); } });
+function ask(t, msg, yes, no, onYes, onNo) {
+  sheet(`<h3 style="font-size:22px">${esc(t)}</h3><p class="m" style="white-space:pre-line">${esc(msg)}</p><div class="btns"><button class="red" id="aY">${esc(yes)}</button><button class="txt" id="aN">${esc(no)}</button></div>`);
+  $('#aY').onclick = () => { closeSheet(); onYes(); }; $('#aN').onclick = () => { closeSheet(); onNo && onNo(); };
+}
+// SONG SEARCH: the top YouTube matches for what was typed; pick one = the usual preview (size first, then Download)
+async function searchSheet(q, k) {
+  sheet(`<h2>${k === 'audio' ? 'finding that song 🎧' : 'finding that video 🎬'}</h2><p class="m">“${esc(q.slice(0, 60))}”</p><div id="hits"><canvas id="waitOwo" style="width:64px;height:64px;margin:16px auto 0;display:block"></canvas><p class="m">searching… (about 0.1 MB with the pictures)</p></div><div class="btns"><button class="txt" data-close>Not now</button></div>`, true);
+  const wc = $('#waitOwo'), wx = wc.getContext('2d'); wc.width = wc.height = 128; wx.scale(2, 2); drawPortrait(wx, 32, 58, 16);
+  const hits = await api().search(q); const box = $('#hits'); if (!box) return;
+  if (!hits || !hits.length) { box.innerHTML = `<p>${hits === null ? "Couldn't search just now. Check the internet and try again." : "Nothing found. Try adding the artist's name too."}</p>`; return; }
+  box.innerHTML = '<div class="caps" style="margin:14px 0 4px">▶ to preview  ·  click the name to get it</div>'; const paid = { ok: false };
+  hits.forEach(hit => { const r = document.createElement('div'); r.className = 'hit';
+    r.innerHTML = `<button class="pic" aria-label="Preview ${esc(hit.title)}"><img src="${esc(hit.thumb)}" alt=""><i>▶</i></button><div><b>${esc(hit.title)}</b><small>${esc([hit.who, fmtTime(hit.secs)].filter(Boolean).join('  ·  '))}</small></div>`;
+    const card = () => { closeSheet(); link.value = hit.url; $('#paste').textContent = '✕'; plChecked = hit.url; check(k, k === 'video' ? BEST : 0); };
+    r.onclick = card; r.querySelector('.pic').onclick = e => { e.stopPropagation(); peekAt(hit, k, paid, p => p ? getPeeked(hit, k, p) : card()); }; box.appendChild(r); });
+}
+
+// ============================================================ PREVIEW (Preview.kt): hear the song / watch the video (about 480p, normal sound) before
+// spending data on the whole thing. Opens over the search results, so closing it goes straight back to them.
+let LOOK = null;
+/** costs data, so a hotspot asks first (once per search); free Wi-Fi just plays */
+async function peekAt(hit, k, paid, picked) {
+  let m = metered; try { m = (await api().net()).metered; } catch (e) {}
+  if (LOOK || !$('#hits')) return;
+  used('preview');
+  if (m && !paid.ok) return lookSheet(`<h3 style="font-size:22px">Preview uses data</h3><p class="m">You're on a hotspot. A preview takes about ${k === 'audio' ? '1 MB' : '5 MB'} a minute, and only for the part you play.</p>
+    <div class="btns"><button class="red" id="lkY">Play it</button><button class="txt" id="lkN">Not now</button></div>`, () => { $('#lkY').onclick = () => { paid.ok = true; LOOK.close(); openLook(hit, k, true, picked); }; $('#lkN').onclick = () => LOOK.close(); });
+  openLook(hit, k, m, picked);
+}
+/** the layer above the results */
+function lookSheet(html, wire, bye) {
+  $('#lookBox').innerHTML = html; $('#look').classList.add('on');
+  LOOK = { close() { LOOK = null; $('#look').classList.remove('on'); bye && bye(); $('#lookBox').innerHTML = ''; } }; wire && wire();
+}
+$('#look').addEventListener('mousedown', e => { if (e.target.id === 'look' && LOOK) LOOK.close(); });
+/** Download under a preview: the details are here already, so it starts at once */
+function getPeeked(hit, k, p) {
+  closeSheet(); $('#preview').classList.remove('on');
+  kind = k; h = k === 'video' ? BEST : 0; url = hit.url; title = p.title; key = p.key; previewThumb = p.thumb || hit.thumb;
+  if (p.already) ask('Already on your shelf', `You got this ${k} on ${p.already}.\n\nDownload it again anyway?`, 'Download again', 'Skip', go, () => cancelChoice('Skipped.')); else go();
+}
+function openLook(hit, k, dataOk, picked) {
+  const song = k === 'audio', job = 'look-' + Date.now() + rnd(), site = /youtu/.test(hit.url) ? 'YouTube' : 'The site';
+  let p = null, closed = false, again = false, dragging = false, ended = false, want = true, ears = null, M = null, from = 0, got = 0, dance = null, timer = 0, slowT = 0, busySince = 0, dryAt = 0, stuck = 0, turn = 0;
+  lookSheet(`<h2>${song ? 'have a listen 🎧' : 'have a look 🎬'}</h2><div id="lkStage"><canvas id="lkArt"></canvas>${song ? '<canvas id="lkOwo"></canvas>' : ''}</div>
+    <h3>${esc(hit.title)}</h3><p class="m" style="margin-top:2px">${esc(hit.who)}</p>
+    <div id="lkRow"><span id="lkNow">0:00</span><input type="range" id="lkBar" min="0" max="1000" value="0" disabled aria-label="Where you are in the preview"><span id="lkLen">${fmtTime(hit.secs)}</span></div>
+    <div id="lkNote" class="hand">cueing it up… give OWO a few seconds</div>
+    <div class="two"><button class="out" id="lkPlay" disabled>Loading…</button><button class="red" id="lkGet">Download</button></div>
+    <button class="txt" id="lkBack" style="margin-top:6px">Back to the results</button>`, null, release);
+  const me = LOOK, note = t => { if (!closed) $('#lkNote').textContent = t; }, bar = $('#lkBar'), play = $('#lkPlay');
+  const art = new Art($('#lkArt'), k).set({ spinning: true }); art.setImg(hit.thumb);
+  $('#lkBack').onclick = () => me.close(); $('#lkGet').onclick = () => { const got = p; me.close(); picked(got); };
+  if (song) { dance = makeOwo({ cv: $('#lkOwo'), song: o => !!ears && ears.now(o) }); dance.talk = t => dance.say(t); setTimeout(() => { if (!closed) dance.enter(); }, 450); }
+  $('#lkStage').onclick = play.onclick = toggle;
+  const base = () => p.base, now = () => M ? from + M.currentTime : from, len = () => p && p.secs || hit.secs;
+  const tell = (x = '') => fetch(`${base()}at?t=${now().toFixed(1)}${x}`).then(r => r.json()).catch(() => null);
+
+  function release() {
+    if (closed) return; closed = true; clearInterval(timer); clearTimeout(slowT); art.spinning = false; if (dance) dance.party(false);
+    drop(); try { api().look_close(job, p && p.base || ''); } catch (e) {}                          // still asking the site? stop that too
+  }
+  let old = null;
+  const bin = m => { try { m.pause(); m.removeAttribute('src'); m.load(); } catch (e) {} m.remove(); };
+  /** the player stops at once and says nothing more; keep = its last picture stays until the next one is ready */
+  function drop(keep) {
+    if (old) { bin(old); old = null; }
+    if (M) { M.onerror = M.onwaiting = M.onplaying = M.onended = M.onpause = M.onloadeddata = null; if (keep && !song) { old = M; M.pause(); } else bin(M); M = null; }
+    if (ears) { ears.close(); ears = null; }
+  }
+  function sorry(why) { drop(); art.spinning = false; if (dance) dance.party(false); play.textContent = 'No preview'; play.disabled = true; bar.disabled = true; note(why || (p ? 'no preview for this one, but Download still works' : "couldn't open a preview just now")); }
+
+  async function load(fresh, at) {
+    clearTimeout(slowT); slowT = setTimeout(() => note(`${site} is being slow… OWO's still on it`), 10000);         // so it never looks frozen
+    let q = null; try { q = await api().look(k, hit.url, job, fresh); } catch (e) {}
+    clearTimeout(slowT); if (closed) { if (q && q.base) try { api().look_close(job, q.base); } catch (e) {} return; }
+    if (!q || q.error || !q.base) { if (q && !q.error) p = q; if (p) label(); return sorry(q && q.error); }
+    p = q; label(); start(at);
+  }
+  function label() { $('#lkGet').textContent = 'Download' + (p.bytes ? ' ≈ ' + fmtSize(p.bytes) : ''); }
+
+  /** plays from a spot; every jump is a new stream, picture and sound already joined */
+  async function start(at, plain) {
+    const my = ++turn; let x = null; play.disabled = bar.disabled = false; from = got = at; ended = false; stuck = 0; clearInterval(timer); drop(true); state();
+    if (at > 0) x = await fetch(`${base()}jump?t=${at.toFixed(2)}`).then(r => r.json()).catch(() => null);
+    if (closed || my !== turn) return; if (x) from = x.from;
+    if (song) { M = new Audio(); if (!plain && !deaf) try { ears = makeEars(M, feel); feel = ears.g; } catch (e) { ears = null; } }          // so he dances to this song, not to a clock
+    else { M = document.createElement('video'); M.playsInline = true; $('#lkStage').append(M);
+      M.onloadeddata = () => { if (old) { bin(old); old = null; } const st = $('#lkStage'), r = M.videoWidth / M.videoHeight; if (r) { st.style.height = Math.round(Math.max(150, Math.min(st.clientWidth / r, innerHeight - 410))) + 'px'; st.classList.add('film'); } }; }
+    M.preload = 'auto'; M.onwaiting = M.onplaying = M.onpause = () => state(); M.onerror = broke;
+    M.onended = () => { if (now() < len() - 4) return broke(); ended = true; want = false; state(); };          // stopped short: the site let go
+    M.src = `${base()}play?from=${from}`;
+    want ? run() : state(); timer = setInterval(tick, 250); play.focus({ preventScroll: true });
+  }
+  let feel = null, deaf = false, hold = false, beats = 0, netAt = Date.now(), mending = false;
+  const run = () => { if (M) M.play().catch(() => {}); if (ears) ears.wake(); state(); };
+  const dry = () => !M || !M.ended && M.readyState < 3;
+  function state() {
+    if (closed || play.disabled && !M) return; const wait = want && dry(), going = want && !wait && !M.paused;
+    play.textContent = ended ? 'Again' : want ? 'Pause' : 'Play'; art.spinning = want; if (dance) dance.party(going);
+    if (wait) { if (!busySince) busySince = Date.now(); } else busySince = 0;
+    note(wait ? 'loading…' : ended ? "that's the whole thing. Keep it?" : hold ? "you're on a hotspot now: Play carries on with it" : song ? '' : 'a lighter copy: the download is sharper');
+  }
+  async function tick() {
+    if (closed || !M) return; const t = now(), n = len(), my = turn; beats++;
+    if (n > 0) { if (!dragging) { bar.value = t / n * 1000; bar.style.setProperty('--at', Math.min(100, t / n * 100) + '%'); $('#lkNow').textContent = fmtTime(Math.min(t, n)); }
+      bar.style.setProperty('--got', Math.min(100, Math.max(t, got) / n * 100) + '%'); }
+    if (ears && want && !dry()) { if (ears.running()) stuck = 0; else if (++stuck > 14) { console.log('preview: no ears here'); deaf = true; return start(t, true); } }   // sound first, dancing second
+    if (busySince && Date.now() - busySince > 1500 && Date.now() - dryAt > 1200) { dryAt = Date.now(); tell('&hungry=1'); }
+    if (beats % 4 === 0) { const r = await tell(); if (closed || my !== turn) return; if (r) { got = r.got; if (r.bad && dry()) return broke(); } }
+    if (!dataOk && want && Date.now() - netAt > 5000) { netAt = Date.now(); let x = false; try { x = (await api().net()).metered; } catch (e) {} if (x && !closed && want && M) { dataOk = hold = true; want = false; M.pause(); } }   // Wi-Fi gave way to a hotspot: stop until they say so
+    state();
+  }
+  function broke() {                                 // a site sometimes hands out links that stop early: ask once for new ones, go on from here
+    if (closed || mending) return; const at = now(); clearInterval(timer); turn++;
+    if (again) return sorry();
+    again = mending = true; drop(true); from = at; try { api().look_close('', p.base); } catch (e) {} note('loading…'); load(true, at).finally(() => mending = false);
+  }
+  function toggle() {
+    if (closed || !p || play.disabled) return; hold = false; want = ended || !want;
+    if (ended) start(0); else if (want) run(); else { if (M) M.pause(); state(); }
+  }
+  bar.oninput = () => { dragging = true; bar.style.setProperty('--at', bar.value / 10 + '%'); $('#lkNow').textContent = fmtTime(len() * bar.value / 1000); };
+  bar.onchange = () => { dragging = false; if (ended) want = true; start(Math.max(0, Math.min(len() - 1, len() * bar.value / 1000))); };
+  load(false, 0); state();
+}
+/** OWO's ears on a playing sound: what is audible right now, for Groove */
+function makeEars(a, kept) {
+  const x = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }), g = kept && kept.rate === x.sampleRate ? kept : new Groove(x.sampleRate), N = 1024; g.clear();     // a jump: forget the beat, keep the feel
+  a.crossOrigin = 'anonymous';
+  const src = x.createMediaElementSource(a), tap = x.createScriptProcessor(N, 2, 1); let clock = -1, seen = 0;
+  src.connect(x.destination); src.connect(tap); tap.connect(x.destination);
+  tap.onaudioprocess = e => { const b = e.inputBuffer, t = x.currentTime - N / x.sampleRate; seen = performance.now();
+    clock = clock < 0 || Math.abs(t - clock) > .12 ? t : clock + (t - clock) * .05;                 // counts samples; the page's own clock wobbles
+    if (!a.paused) g.hear(b.getChannelData(0), b.numberOfChannels > 1 ? b.getChannelData(1) : b.getChannelData(0), clock); clock += N / x.sampleRate; };
+  x.resume();
+  return { g, now: o => !a.paused && g.at(x.currentTime - (x.outputLatency || .02), o), wake: () => { if (x.state !== 'running') x.resume(); },
+    running: () => x.state === 'running' && performance.now() - seen < 1000, close: () => { tap.onaudioprocess = null; x.close().catch(() => {}); } };
+}
+async function checkPlaylist(k, height, u) {
+  kind = k; h = height; url = u; $('#preview').classList.add('on'); pArt.set({ kind: k, img: null, spinning: true, progress: -2, caption: '' });
+  $('#pTitle').textContent = 'Is this a playlist?'; $('#pInfo').textContent = "listing what's in it (titles only, tiny data)"; $('#pData').textContent = '…';
+  $('#btnGo').style.display = $('#btnLower').style.display = 'none';
+  const pl = await api().playlist(u); if (kind !== k || url !== u) return;
+  plChecked = u; if (!pl) return check(k, height);
+  $('#preview').classList.remove('on'); playlistSheet(k, height, u, pl);
+}
+// a playlist: pick which ones, see the total size first, then grab them now or queue them for free Wi-Fi
+async function playlistSheet(k, height, u, pl) {
+  const word = k === 'audio' ? 'songs' : 'videos', haveN = pl.items.filter(i => i.had).length;
+  sheet(`<h2>A playlist!</h2><h3>${esc(pl.title)}</h3><p class="m">${pl.items.length} ${word}${pl.items.length >= 200 ? ' (the first 200)' : ''}${haveN ? `  ·  ${haveN} already on your shelf, unticked` : ''}</p>
+    <p id="plSize" style="font-weight:500">Working out the size…</p><div style="text-align:right"><span class="link" id="plAll"></span></div>
+    <div class="pl" id="plList">${pl.items.map((it, i) => `<label class="${it.had ? 'had' : ''}"><input type="checkbox" data-i="${i}" ${it.had ? '' : 'checked'}>${it.secs ? fmtTime(it.secs) + '&nbsp;&nbsp; ' : ''}${esc(it.title)}</label>`).join('')}</div>
+    <div class="btns"><button id="plGrab"></button><button class="out" id="plNow"></button><button class="txt" id="plOne">Just this one</button></div>`, true);
+  let rate = -1; const boxes = [...document.querySelectorAll('#plList input')];
+  const picked = () => boxes.filter(b => b.checked).map(b => pl.items[+b.dataset.i]);
+  function refresh() { if (!$('#plSize')) return; const ch = picked(), n = ch.length, secs = ch.reduce((a, i) => a + (i.secs || 0), 0);
+    $('#plAll').textContent = n === pl.items.length ? 'Untick all' : 'Tick all';
+    $('#plSize').textContent = n === 0 ? 'Nothing ticked' : rate > 0 && secs > 0 ? `≈ ${fmtSize(rate * secs)} for ${n} ${word}  ·  ${secs < 60 ? secs + ' s' : secs < 3600 ? Math.round(secs / 60) + ' min' : Math.floor(secs / 3600) + ' h ' + Math.floor(secs % 3600 / 60) + ' min'}` : rate === 0 ? `${n} ${word}  ·  size unknown` : 'Working out the size…';
+    $('#plGrab').textContent = metered ? `Queue ${n} for free Wi-Fi` : `Grab ${n} ${word}`; $('#plNow').textContent = `Download ${n} now (uses data)`;
+    $('#plNow').style.display = metered ? '' : 'none'; $('#plGrab').disabled = $('#plNow').disabled = !n; }
+  boxes.forEach(b => b.onchange = refresh);
+  $('#plAll').onclick = () => { const on = picked().length !== pl.items.length; boxes.forEach(b => b.checked = on); refresh(); };
+  async function start(queue) { closeSheet(); const ch = picked();
+    if (queue) { await api().enqueue_many(k, ch, pl.title); sound('queued'); owoSay(L.queued(), true); cancelChoice(`Queued ${ch.length} ${word} from “${pl.title}”. They download by themselves on free Wi-Fi.`); }
+    else { await api().save_many(k, ch, pl.title); cancelChoice(`Grabbing ${ch.length} ${word}, one after another. Cancel stops the rest too.`); watch(); }
+    link.value = ''; $('#paste').textContent = 'Paste'; refreshShelf(); }
+  $('#plGrab').onclick = () => start(metered); $('#plNow').onclick = () => start(false); $('#plOne').onclick = () => { closeSheet(); check(k, height); };
+  refresh();
+  const first = pl.items.find((it, i) => boxes[i].checked && it.secs > 0);
+  if (!first) { rate = 0; refresh(); } else { const p = await api().probe(k, height, first.url); rate = p && p.bytes && p.secs ? p.bytes / p.secs : 0; refresh(); }
+}
+let failOffered = '';
+async function failSheet(u, code, plain) {
+  if (!u || failOffered === u || ['net', 'engine', 'busy', 'ffmpeg'].includes(code)) return; failOffered = u;
+  if (code === 'unsupported' && !(await api().site_added(u))) return addSiteSheet(u);
+  if (code === 'gate') { GATE_WHY = plain; return gateSheet(u); }
+  if (code === 'age') return;
+  const whyText = code === 'unsupported' ? "OWO gave this one everything it had, but this site keeps its videos locked away (or it's not a video page). Tell STAR, it may still get sorted." : plain;
+  sheet(`<h2>that link didn't work 😕</h2><p style="opacity:.8">${esc(whyText)}</p><p class="m">Tell STAR about it and it gets looked at. Everything below is optional.</p>
+    <div class="caps" style="margin-top:16px">What kind of link was it?</div><div class="chips">${['Video', 'Reel / short', 'Photo post', 'Story', 'Music', 'Live', 'Other'].map(c => `<span class="chip">${c}</span>`).join('')}</div>
+    <textarea id="fMore" maxlength="600" placeholder="Anything else? (optional)"></textarea><input type="text" id="fReach" maxlength="120" placeholder="How can STAR reach you? (optional)">
+    <label style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;font-size:14px"><input type="checkbox" id="fLink" checked style="accent-color:var(--red)">Include the link, so STAR can try it</label>
+    <div class="btns"><button class="red" id="fSend">Send to STAR</button><p class="m" id="fNote" style="margin:0"></p><button class="txt" data-close>Not now</button></div>`);
+  let chip = ''; document.querySelectorAll('.chip').forEach(c => c.onclick = () => { chip = chip === c.textContent ? '' : c.textContent; document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x.textContent === chip)); });
+  let busy = false;
+  $('#fSend').onclick = async () => { if (busy) return; busy = true; $('#fNote').textContent = 'Sending…';
+    const msg = [`Link failed (${code})`, chip && 'Kind: ' + chip, $('#fLink').checked && 'Link: ' + u, $('#fMore').value.trim()].filter(Boolean).join('\n');
+    const ok = await api().letter(msg, $('#fReach').value); closeSheet(); toast(ok ? 'Thank you! STAR will look at it ♥' : "Got it! It's saved and will reach STAR soon ♥"); };
+}
+
+// ------------------------------------------------------------ About (i): look, folders, the mark, sounds, counts, updates, letters
+let M = {}, PREFS = {};
+async function about() {
+  used('about');
+  PREFS = await api().prefs(); M = await api().mark(); const shareOn = await api().sharing(); const ver = await api().version(); const nSites = (await api().sites()).length; const HP = await api().helpers();
+  const fold = k => `<div class="row"><div class="caps">${{ video: 'VIDEOS', audio: 'SONGS', picture: 'PICTURES' }[k]}</div><div class="v">${esc(PREFS.folders[k].where)}<small title="${esc(PREFS.folders[k].path)}">${esc(PREFS.folders[k].path)}</small></div>
+    <button class="out" data-pick="${k}">Change</button>${PREFS.folders[k].custom ? `<button class="txt" data-reset="${k}">Default</button>` : ''}</div>`;
+  sheet(`<img src="icon.png" alt="" style="width:68px;height:68px"><h2 style="font-size:36px;color:var(--ink);font-family:Grotesk;font-weight:700;margin-top:6px">OWO TIK</h2>
+    <div class="caps" style="color:var(--red)">Version ${esc(ver)}</div><div class="hand m" style="font-size:24px">grab it, keep it.</div>
+    <p class="m">Saves videos, songs (MP3 with cover) and pictures from a link. Shows how much data it will use first, and can wait for free Wi-Fi.</p>
+    <div class="card" id="loveCard" style="padding:14px 18px;margin-top:12px"><div class="hand" style="font-size:22px;color:var(--red)">the love tracker ♥</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;text-align:center;margin-top:6px"><div><div id="lvNow" style="font:700 30px Grotesk">…</div><div class="caps" id="lvCap">USING NOW</div></div>
+      <div style="border-left:1px solid var(--line)"><div id="lvAll" style="font:700 30px Grotesk">…</div><div class="caps">ALL-TIME</div></div></div></div>
+    <div style="margin-top:12px">
+    <div class="row"><div class="caps">PART OF</div><div class="v">The OWO apps</div></div>
+    <div class="row"><div class="caps">LOOK</div><div class="v"><div class="seg" id="themeSeg">${['system', 'light', 'dark'].map(t => `<button data-t="${t}" class="${PREFS.theme === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div></div>
+    ${fold('video')}${fold('audio')}${fold('picture')}
+    <div class="row"><div class="caps">OWO'S MARK</div><div class="v" id="markS"></div><div class="switch" id="markSw"></div></div>
+    <div class="row"><div class="caps">SOUNDS</div><div class="v">${PREFS.sound ? 'On' : 'Off'}<small>little studio sounds when a link lands and a save finishes</small></div><div class="switch ${PREFS.sound ? 'on' : ''}" id="sndSw"></div></div>
+    <div class="row" id="bubRow"><div class="caps">BUBBLE</div><div class="v">${HP.bubble ? 'On' : 'Off'}<small>a record on top of every window: copy a link, click it</small></div><div class="switch ${HP.bubble ? 'on' : ''}" id="bubSw"></div></div>
+    ${HP.bubble ? `<div class="row"><div class="caps">BUBBLE SIZE</div><div class="v"><div class="seg" id="bubSeg">${['small', 'medium', 'large'].map(z => `<button data-z="${z}" class="${HP.size === z ? 'on' : ''}">${z[0].toUpperCase() + z.slice(1)}</button>`).join('')}</div></div></div>` : ''}
+    <div class="row"><div class="caps">DAILY HELLO</div><div class="v">${HP.hello ? 'On' : 'Off'}<small>at most one silly note a day, only on days you didn't open TIK</small></div><div class="switch ${HP.hello ? 'on' : ''}" id="helSw"></div></div>
+    <div class="row" id="sitesRow" style="cursor:pointer"><div class="caps">SITES</div><div class="v" style="color:${nSites ? 'var(--ink)' : 'var(--muted)'}">${nSites ? `${nSites} added  ·  click to see or add` : "Add a site TIK doesn't know yet"}</div></div>
+    <div class="row"><div class="caps">COUNTS</div><div class="v">Share anonymous counts<small>no names, no links, no files</small></div><div class="switch ${shareOn ? 'on' : ''}" id="cntSw"></div></div>
+
+    </div><div class="btns"><button class="red" id="aSup">Support & feedback ♥</button></div>
+    <div class="btns" style="flex-direction:row;justify-content:center"><button class="out" id="aUpd">Check for updates</button><button class="out" id="aTour">Replay the tour</button></div>`, true);
+  $('#sitesRow').onclick = sitesSheet;
+  document.querySelectorAll('#bubSeg button').forEach(b => b.onclick = async () => { await api().set_bubble_size(b.dataset.z); document.querySelectorAll('#bubSeg button').forEach(x => x.classList.toggle('on', x === b)); toast('The record changes size on your screen now ✓'); });
+  $('#bubSw').onclick = async () => { const r = await api().set_bubble(!HP.bubble); if (r.bubble) { sound('paste'); toast('The record is on your screen. Drag it anywhere ✓'); } about(); };
+  $('#helSw').onclick = async () => { if (HP.hello) ask('Before you switch off…', "OWO only says hello on evenings you didn't open TIK, never more than once a day, and goes quiet by himself after a week of being ignored.", 'Keep the hellos ♥', 'Switch off', about, async () => { await api().set_hello(false); about(); });
+    else { await api().set_hello(true); about(); } }; $('#aSup').onclick = supportSheet;
+  api().love_count().then(c => { const f = n => n == null ? '–' : n.toLocaleString(); if (!$('#lvNow')) return; $('#lvNow').textContent = f(c.live); $('#lvAll').textContent = f(c.all);
+    if (c.live === 1) $('#lvCap').textContent = 'JUST YOU ♥'; }).catch(() => {});
+  if (!TOUR.about_tour) { tourSet('about_tour', true); setTimeout(() => tour([
+    { t: 'the love tracker', b: 'How many computers are using OWO TIK right now, and how many have ever opened it. Just counts, never names.', el: () => [$('#loveCard')] },
+    { t: 'the bubble', b: 'A small record that floats on top of every window. Copy a link anywhere, click it → Video / Audio / Picture. Drag it to move it. Turn it on here.', el: () => [$('#bubRow')] },
+    { t: 'your sites', b: "A site TIK doesn't open yet? Add it here and OWO gives every link from it special treatment.", el: () => [$('#sitesRow')] },
+    { t: 'support & feedback', b: 'Ideas, bugs or a kind word go straight to STAR. Anonymous, unless you add a way to reach you.', el: () => [$('#aSup')] },
+    { t: 'little tools', b: 'Check for updates, or take the tour again whenever you like.', el: () => [$('#aUpd'), $('#aTour')] }], true), 500); }
+  document.querySelectorAll('#themeSeg button').forEach(b => b.onclick = () => { used('look'); THEME = b.dataset.t; api().set_theme(THEME); applyTheme(); document.querySelectorAll('#themeSeg button').forEach(x => x.classList.toggle('on', x === b)); });
+  document.querySelectorAll('[data-pick]').forEach(b => b.onclick = async () => { const r = await api().pick_folder(b.dataset.pick); if (r) { await about(); toast('Saves now land in ' + r.folders[b.dataset.pick].path); } });
+  document.querySelectorAll('[data-reset]').forEach(b => b.onclick = async () => { await api().reset_folder(b.dataset.reset); await about(); toast('Back to the usual folder ✓'); });
+  drawMark(); $('#markSw').onclick = markTap;
+  $('#sndSw').onclick = () => { SOUND = !SOUND; api().set_sound(SOUND); if (SOUND) sound('paste'); about(); };
+  $('#cntSw').onclick = () => { if (shareOn) ask('Before you switch off…', "The counts are only numbers: how many computers use OWO TIK and how often. They tell STAR it's worth making it better.", 'Keep sharing ♥', 'Switch off', about, async () => { await api().set_sharing(false); about(); });
+    else api().set_sharing(true).then(about); };
+  $('#aTour').onclick = () => { closeSheet(); setTimeout(() => tour(), 250); }; $('#aUpd').onclick = upCheck;
+}
+function drawMark() { const s = $('#markS'), w = $('#markSw'); if (!s) return; w.className = 'switch' + (M.on ? ' on' : '') + (M.unlocked ? '' : ' locked');
+  s.innerHTML = M.unlocked ? (M.on ? 'On<small>your videos carry OWO in the corner</small>' : 'Off<small>videos are saved without the mark</small>') : `On<small>unlocks at the Silver Pin: ${M.friends} of ${M.need} friends</small>`; }
+function markTap() {
+  if (!M.unlocked) {
+    sheet(`<h2>OWO signs your videos</h2><p>Every video you save gets OWO's little mark in the corner. It's how friends find OWO TIK, and it helps keep the app free. Bring 5 friends with your invite code to earn the Silver Pin, and the power to switch the mark off.</p>
+      <p class="m">${M.friends > 0 ? `You've brought ${M.friends} so far. ${M.need - M.friends} to go!` : 'OWO is very proud of this autograph, by the way.'}</p><div class="btns"><button class="red" id="mShare">Share OWO TIK</button><button class="txt" id="mBack">Not now</button></div>`);
+    $('#mShare').onclick = shareSheet; $('#mBack').onclick = about; return;
+  }
+  if (M.on) { ask('Before you switch off…', "OWO's mark is how people who watch your videos find OWO TIK. It's small, it never makes a sound, and it helps keep the app free.", 'Keep the mark ♥', 'Switch off', about, async () => { M = await api().set_mark(false); toast('Done. Videos are saved without the mark.'); about(); }); return; }
+  api().set_mark(true).then(m => { M = m; toast("OWO's mark is back on ✓"); drawMark(); });
+}
+$('#about').onclick = about;
+
+// ------------------------------------------------------------ share + invites + keepsakes
+let INV = { tier: 0, friends: 0 };
+async function inviteTick() {
+  try { INV = await api().invite(); } catch (e) { return; }
+  const perk = INV.friends >= 20; if (perk !== PERK) { PERK = perk; applyTheme(); }
+  if (INV.new) { const k = INV.new === 20 ? ['keepsake_crown.svg', 'Gold Crown unlocked!', `${INV.friends} friends joined OWO TIK because of you. The Gold Crown is yours, plus the gold Studio Pass: gold record, gold film, golden headphones. OWO bows. Slowly. With style.`]
+      : ['keepsake_pin.svg', 'Silver Pin unlocked!', `${INV.friends} friends joined OWO TIK because of you! You can now switch OWO's mark off in About (he'd rather you didn't). ${Math.max(1, 20 - INV.friends)} more and it's crown time 👑`];
+    const tier = INV.new;
+    sheet(`<img class="keep" src="${k[0]}" alt=""><h2>${k[1]}</h2><p>${esc(k[2])}</p><div class="btns"><button class="red" id="kShow">Show it off</button><button class="txt" data-close>Wear it proudly</button></div>`); sound('saved');
+    $('#kShow').onclick = () => showOff(keepsakeCard(tier), 'OWO-TIK-keepsake', `I earned ${tier >= 20 ? 'the Gold Crown 👑' : 'the Silver Pin 🥈'} in OWO TIK: ${Math.max(INV.friends, tier)} friends joined with my code. Free, no ads: https://starscientist7.github.io/owo/#tik` + (INV.code ? ` Use my code ${INV.code} when OWO asks.` : '')); return; }
+  if (INV.code !== undefined && !$('#sheet').classList.contains('on')) { try { const f = await api().new_friends(); if (f.new > 0) cheerSheet(f.brought); } catch (e) {} }
+}
+function inviteText() { return `OWO TIK saves videos, songs and pictures from YouTube, TikTok, Instagram and more, straight to your computer. Free, no ads:\nhttps://starscientist7.github.io/owo/#tik\nMy invite code: ${INV.code} (type it in OWO TIK, under the paper plane)`; }
+function copyText(t) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); }
+async function shareSheet() {
+  used('keepsakes');
+  await inviteTick();
+  sheet(`<h2>Share OWO TIK</h2>${INV.code ? `<p>${INV.friends > 0 ? `Your invite code: <b>${esc(INV.code)}</b> · you've brought ${INV.friends} friend${INV.friends === 1 ? '' : 's'} 🏆` : `Your invite code: <b>${esc(INV.code)}</b>. Friends type it once and you get the credit 🏆`}</p>` : '<p class="m">Your invite code arrives when this computer is online.</p>'}
+    <div class="shelfk"><img src="keepsake_pin.svg" class="${INV.friends >= 5 ? '' : 'off'}"><span class="${INV.friends >= 5 ? '' : 'm'}">Silver Pin</span>&nbsp;&nbsp;<img src="keepsake_crown.svg" class="${INV.friends >= 20 ? '' : 'off'}"><span class="${INV.friends >= 20 ? '' : 'm'}">Gold Crown</span></div>
+    <p style="color:var(--red);font-size:14px;margin-top:6px">${esc(INV.line || '')}</p>
+    ${INV.can_thank ? `<p><span class="link" id="thankLink">Got a friend's code? Type it here ›</span></p><div id="thankBox" style="display:none"><input type="text" id="thankIn" maxlength="7" placeholder="Friend's code"><p class="m" id="thankMsg"></p><button id="thankBtn" style="margin-top:8px">Thank them</button></div>` : ''}
+    <div class="btns"><button class="red" id="cpInv">Copy my invite</button><button class="txt" data-close>Not now</button></div>`);
+  $('#cpInv').onclick = () => { if (!INV.code) return toast('Your invite code arrives when this computer is online.'); copyText(inviteText()); toast('Invite copied. Paste it to a friend ♥'); };
+  if ($('#thankLink')) { $('#thankLink').onclick = () => { $('#thankBox').style.display = ''; $('#thankIn').focus(); };
+    $('#thankBtn').onclick = async () => { const v = $('#thankIn').value.trim(); if (!v) return; $('#thankMsg').textContent = 'Checking…'; const r = await api().redeem(v);
+      if (r == null) { closeSheet(); toast('Thanked ✓ Your friend just got closer to a keepsake'); inviteTick(); } else $('#thankMsg').textContent = r; }; }
+}
+$('#share').onclick = () => { const s = $('#share'); s.classList.remove('fly'); void s.offsetWidth; s.classList.add('fly'); setTimeout(shareSheet, 380); };
+
+// ------------------------------------------------------------ letters to STAR, and STAR's replies
+function writeLetter() {
+  sheet(`<h2>Tell OWO what you think</h2><textarea id="lM" maxlength="1000" placeholder="An idea, a bug, a site that didn't work, a kind word…"></textarea><input type="text" id="lR" maxlength="120" placeholder="How can STAR reach you? (optional)">
+    <p class="m" id="lNote">Anonymous, unless you add a way to reach you.</p><div class="btns"><button class="red" id="lSend">Send to OWO</button><button class="txt" data-close>Cancel</button></div>`);
+  setTimeout(() => $('#lM').focus(), 50); let busy = false;
+  $('#lSend').onclick = async () => { const m = $('#lM').value.trim(); if (m.length < 2) return ($('#lNote').textContent = 'Write a few words first.');
+    if (busy) return; busy = true; $('#lNote').textContent = 'Sending…'; const ok = await api().letter(m, $('#lR').value); closeSheet(); toast(ok ? 'Thank you! STAR will read this ♥' : "Got it! It's saved and will reach STAR soon ♥"); };
+}
+let replyNow = null;
+async function replyTick() { if (replyNow || $('#sheet').classList.contains('on')) return; let r = []; try { r = await api().replies(); } catch (e) { return; } if (!r || !r.length) return; replyNow = r[0];
+  sheet(`<h2>STAR replied ♥</h2>${replyNow.q ? `<p class="m">You wrote: “${esc(replyNow.q)}”</p>` : ''}<p>${esc(replyNow.m)}</p><div class="btns"><button id="rDone">Thanks!</button></div>`);
+  $('#rDone').onclick = () => { api().reply_read(replyNow.id); replyNow = null; closeSheet(); }; }
+
+// ------------------------------------------------------------ updates (OWO updater v2)
+let UP = {}, upShown = null, upChecking = false;
+async function upTick() {
+  try { UP = await api().update(); } catch (e) { return; }
+  const r = UP.release; $('#upStrip').classList.toggle('on', !!r); if (!r) return;
+  $('#upStripT').textContent = `✦ OWO TIK ${r.version} is ${UP.ready ? 'ready to install' : 'here'}`;
+  if (UP.box && upShown !== r.version && !$('#dot').classList.contains('live') && !$('#sheet').classList.contains('on')) { upShown = r.version; upOpen(); }
+  if ($('#upStatus')) { $('#upStatus').textContent = UP.status || ''; $('#upGo').disabled = !!UP.busy; }
+}
+function upOpen() { const r = UP.release; if (!r) return;
+  sheet(`<h2>A fresh OWO TIK ${esc(r.version)} is here 🎧</h2><p class="m">${UP.ready ? 'Already downloaded · installs in seconds' : fmtSize(r.size || 0) + ' to download' + (UP.metered ? ' · you look to be on a hotspot, so it downloads only when you say' : '')}</p>
+    <div id="upN">${esc(r.notes || '')}</div><p id="upStatus"></p><div class="btns"><button class="red" id="upGo">Install now</button><button class="txt" id="upLater">Later</button></div>`);
+  $('#upGo').onclick = () => { api().update_install(); $('#upStatus').textContent = 'Starting…'; const t = setInterval(async () => { await upTick(); if (!UP.busy && UP.status && !UP.status.startsWith('Done')) clearInterval(t); }, 700); };
+  $('#upLater').onclick = () => { api().update_later(); closeSheet(); }; }
+async function upCheck() { if (upChecking) return; upChecking = true; toast('Checking for updates…'); await api().update_check();
+  setTimeout(async () => { upChecking = false; await upTick(); if (UP.release) upOpen(); else toast(UP.kind ? "You're on the newest OWO TIK ✓" : 'This copy runs from source, so it updates with the code ✓'); }, 4000); }
+
+
+// ============================================================ showing people around (Tour.kt): a thank-you on first open, a spotlight tour
+// over the REAL buttons, and now-and-then "did you know?" tips about things this person hasn't tried yet. Remembered on this computer only.
+let TOUR = {};
+function used(id) { if (!TOUR['used_' + id]) { TOUR['used_' + id] = true; try { api().tour_set('used_' + id, true); } catch (e) {} } }
+function tourSet(k, v) { TOUR[k] = v; api().tour_set(k, v); }
+function portrait(size) { const c = document.createElement('canvas'); c.width = c.height = size * 2; const x = c.getContext('2d'); x.scale(2, 2); drawPortrait(x, size / 2, size * .9, size * .25); return c; }
+function welcome() {
+  tourSet('welcomed', true);
+  sheet(`<div id="wOwo"></div><h2>thank you for grabbing OWO TIK ♥</h2><p style="opacity:.8">I'm OWO! OWO TIK is free, with no ads, made by one person. Let me show you around: it takes about 30 seconds.</p>
+    <div class="btns"><button class="red" id="wGo">Show me around</button><button class="txt" data-close>I'll explore myself</button></div><p class="m" style="font-size:12.5px">You can replay the tour any time from the  i  button.</p>`);
+  const c = portrait(110); c.style.cssText = 'width:110px;height:110px'; $('#wOwo').appendChild(c);
+  $('#wGo').onclick = () => { closeSheet(); tour(); };
+}
+const stShare = () => ({ t: 'paste a link', b: 'Copy a link from YouTube, TikTok, Instagram, Facebook, X and many more, then click Paste. Copy one in your browser and it is waiting here when you come back. Or just type a song name.', el: () => [$('#linkBox')] });
+const stPick = () => ({ t: 'pick what you want', b: 'Video in the best quality the site has (click Lower to save data), Audio (an MP3 with its cover art) or Picture (full quality).', el: () => [$('.tiles')] });
+const stQueue = () => ({ t: 'the Wi-Fi chip', b: 'Green means free Wi-Fi: download away. On a hotspot it turns red, and "Queue it for free Wi-Fi" lets TIK grab it later by itself.', el: () => [$('#net'), $('#queueBtn')] });
+const stKeep = () => ({ t: 'keepsakes', b: 'Friends who type your invite code earn you keepsakes: 5 friends get you the Silver Pin, 20 get you the Gold Crown plus the gold Studio Pass. Your code and how close you are live under the paper plane.', el: () => [$('#share')] });
+const stLab = () => ({ t: 'share and  i ', b: 'The paper plane shares OWO TIK with a friend. The  i  holds the look (light or dark), your folders, updates and feedback. You can replay this tour from there too.', el: () => [$('#share'), $('#about')], extra: ['Show me the About page', about] });
+function tourStops() {
+  let demo = false;
+  return [stShare(), stPick(),
+    { t: 'see the cost first', b: 'Before anything downloads, TIK shows how much data it will use. Download it, go Lower to save data, or say No.', el: () => [$('#preview')],
+      before() { if (!$('#preview').classList.contains('on') && !kind) { demo = true; pArt.set({ kind: 'video', img: null, spinning: false, caption: '' });
+        $('#pTitle').textContent = 'An example video'; $('#pInfo').textContent = 'Length 0:42  ·  1080p (the best it has)'; $('#pData').textContent = '≈ 12.4 MB';
+        $('#btnGo').textContent = 'Get 1080p'; $('#btnGo').style.display = $('#btnLower').style.display = ''; $('#preview').classList.add('on'); } },
+      after() { if (demo) { demo = false; $('#preview').classList.remove('on'); } } },
+    stQueue(),
+    { t: 'your shelf', b: 'Your downloads as reels, records and Polaroids. Click one to open it. Delete it from its folder and it tidies itself away.', el: () => [document.querySelector('.shelfHead'), $('#shelf')] },
+    stKeep(), stLab()];
+}
+let tourEnd = null;
+function tour(stops = tourStops(), keepSheet = false) {
+  if (tourEnd || !stops.length) return; if (!keepSheet) closeSheet();
+  const lay = document.createElement('div'); lay.id = 'tour'; lay.innerHTML = '<div class="hole"></div><div class="bub"></div>'; document.body.appendChild(lay);
+  requestAnimationFrame(() => lay.classList.add('on'));
+  const hole = lay.querySelector('.hole'), bub = lay.querySelector('.bub'); let i = -1;
+  function end() { stops[i]?.after?.(); tourEnd = null; removeEventListener('keydown', key, true); lay.classList.remove('on'); setTimeout(() => lay.remove(), 250); }
+  function key(e) { if (e.key === 'Escape') { e.stopPropagation(); end(); } }
+  addEventListener('keydown', key, true); tourEnd = end;
+  function show(n) {
+    stops[i]?.after?.(); i = n; const s = stops[n]; s.before?.();
+    const els = () => s.el().filter(e => e && e.offsetParent !== null);
+    els()[0]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    bub.style.opacity = 0;
+    setTimeout(() => {
+      if (tourEnd !== end) return;
+      const rs = els().map(e => e.getBoundingClientRect()); let r = null;
+      if (rs.length) { r = { l: Math.min(...rs.map(x => x.left)) - 8, t: Math.min(...rs.map(x => x.top)) - 8, r: Math.max(...rs.map(x => x.right)) + 8, b: Math.max(...rs.map(x => x.bottom)) + 8 };
+        Object.assign(hole.style, { left: r.l + 'px', top: r.t + 'px', width: r.r - r.l + 'px', height: r.b - r.t + 'px', display: '' }); }
+      else hole.style.display = 'none';
+      const last = n === stops.length - 1;
+      bub.innerHTML = `<div class="hd"><span class="hand">${esc(s.t)}</span>${stops.length > 1 ? `<span class="caps">${n + 1} / ${stops.length}</span>` : ''}</div><p>${esc(s.b)}</p>
+        ${s.extra ? `<button class="out" id="tX" style="width:100%;margin-top:12px">${esc(s.extra[0])}</button>` : ''}
+        <div class="ac">${last ? '' : '<button class="txt" id="tSkip">Skip tour</button>'}<span class="sp"></span><button class="red" id="tNext">${last ? (stops.length > 1 ? 'Done ✓' : 'Got it') : 'Next'}</button></div>`;
+      bub.querySelector('.hd').prepend(portrait(52));
+      bub.querySelector('#tNext').onclick = () => last ? end() : show(n + 1);
+      if (!last) bub.querySelector('#tSkip').onclick = end;
+      if (s.extra) bub.querySelector('#tX').onclick = () => { end(); s.extra[1](); };
+      const bw = bub.offsetWidth, bh = bub.offsetHeight, gap = 14, W = innerWidth, H = innerHeight;
+      let x, y;
+      if (!r) { x = (W - bw) / 2; y = (H - bh) / 2; }
+      else { x = Math.max(18, Math.min(W - bw - 18, (r.l + r.r) / 2 - bw / 2));
+        y = r.b + gap + bh < H - 24 ? r.b + gap : r.t - gap - bh >= 24 ? r.t - gap - bh : Math.max(24, (H - bh) / 2);
+        if (y < r.b && y + bh > r.t) { x = r.r + gap + bw < W - 18 ? r.r + gap : Math.max(18, r.l - gap - bw); y = Math.max(24, Math.min(H - bh - 24, r.t)); } }
+      bub.style.left = x + 'px'; bub.style.top = y + 'px'; bub.style.opacity = 1;
+    }, 420);
+  }
+  show(0);
+}
+// "did you know?": at most one a day, every 3rd open, only for things not used yet, each shown once. OWO's phone siblings get a word in too.
+function tips() {
+  const t = [
+    INV.friends >= 20 ? null : { id: 'keepsakes', text: 'Bring 5 friends with your invite code and you get the Silver Pin. Bring 20 for the Gold Crown and the gold Studio Pass. Bragging rights included.', stop: stKeep() },
+    { id: 'share', text: 'Copy a link in your browser, then come back to TIK: it is already waiting in the box.', stop: stShare() },
+    { id: 'queue', text: 'On a hotspot? Queue links and TIK downloads them on free Wi-Fi by itself.', stop: stQueue() },
+    { id: 'audio', text: 'Audio saves an MP3 with the cover art built in, ready for your music player.', stop: stPick() },
+    $('#labBox').style.display === 'none' ? null : { id: 'lab', text: 'Click "your lab" above your shelf to see how much you have saved with TIK.', stop: { t: 'your lab', b: 'Everything you have saved with TIK on this computer, and how much space it takes.', el: () => [$('#labBox')] } },
+    { id: 'lower', text: 'On the data preview, Lower picks a smaller video so it uses less data.' },
+    { id: 'picture', text: 'Picture grabs the cover or photo in full quality, straight into your Pictures.', stop: stPick() },
+    { id: 'look', text: 'Prefer it dark? The  i  button switches between System, Light and Dark, and lets you pick your own folders.', stop: stLab() },
+  ].filter(Boolean);
+  const promos = [['promo_buzz', 'On your phone, my friend OWO Buzz is an alarm that only vibrates: wake up without waking the whole room.'],
+    ['promo_volt', 'OWO Volt guards your phone battery and tells you the moment the power goes off.'],
+    ['promo_planner', 'Got goals? OWO Planner (for your phone) breaks them into small steps and keeps a 🔥 streak for daily habits.'],
+    ['promo_drop', 'OWO DROP sends files between this computer and phones nearby, no cables, no data.']].sort(() => rnd() - .5)
+    .map(([id, text]) => ({ id, text, link: ['Get it free →', 'https://starscientist7.github.io/owo/'] }));
+  const out = []; t.forEach((x, i) => { out.push(x); if (i % 2 === 1 && promos.length) out.push(promos.shift()); }); return out;
+}
+function pickTip() {
+  if (!TOUR.welcomed) return null;
+  const opens = (TOUR.opens || 0) + 1; tourSet('opens', opens);
+  const today = new Date().toISOString().slice(0, 10);
+  if (opens % 3 !== 0 || TOUR.tipDay === today) return null;
+  const t = tips().find(x => !TOUR['used_' + x.id] && !TOUR['shown_' + x.id]); if (!t) return null;
+  tourSet('tipDay', today); tourSet('shown_' + t.id, true); return t;
+}
+function tipCard(t) {
+  const c = document.createElement('div'); c.className = 'tip';
+  c.innerHTML = `<div class="hd"><span class="hand">did you know?</span><span class="x" title="Hide tip">✕</span></div><p>${esc(t.text)}</p>${t.link ? `<span class="go" id="tipL">${esc(t.link[0])}</span>` : ''}${t.stop ? '<span class="go" id="tipS">Show me →</span>' : ''}`;
+  c.querySelector('.hd').prepend(portrait(48));
+  c.querySelector('.x').onclick = () => { used(t.id); c.style.opacity = 0; setTimeout(() => c.remove(), 200); };
+  if (t.link) c.querySelector('#tipL').onclick = () => { used(t.id); api().open_link(t.link[1]); };
+  if (t.stop) c.querySelector('#tipS').onclick = () => tour([t.stop]);
+  $('#tipSlot').replaceChildren(c);
+}
+async function welcomeOrTip() {
+  try { TOUR = await api().tour() || {}; } catch (e) { return; }
+  if ($('#sheet').classList.contains('on')) return;
+  if (!TOUR.welcomed) { api().whats_new(); return welcome(); }
+  const wn = await api().whats_new(); if (wn.length) return whatsNewSheet(wn, await api().version());
+  if (await api().ask_invite()) return inviteAskSheet();
+  const b = await api().brag_due(); if (b) return bragSheet(b);
+  if (await api().tip_due()) return tipSheet();
+  const t = pickTip(); if (t) tipCard(t);
+}
+
+// ------------------------------------------------------------ ADD A SITE + OPEN IN TIK (the phone's Sites.kt + WatchActivity)
+function gateSheet(u) {
+  sheet(`<h2>it only plays in a browser 🍿</h2><p style="opacity:.8">${esc(GATE_WHY)}</p>
+    <div class="btns"><button class="red" id="gOpen">Open in TIK ▶</button><button class="txt" data-close>Not now</button></div>`);
+  $('#gOpen').onclick = () => { closeSheet(); openWatch(u, kind || 'video'); };
+}
+let GATE_WHY = '';
+function openWatch(u, k) { api().open_watch(u, k); owoSay('press play in the new window, OWO is watching 👀', true); }
+window.tikWatched = (page, k) => { failOffered = ''; link.value = page; owoSay('got it! 🎬', true); check(k, k === 'video' ? (h || BEST) : 0); };
+function addSiteSheet(failed) {
+  sheet(`<h2>${failed ? "OWO hasn't met this site yet 👋" : 'Add a site'}</h2>
+    <p>${failed ? "This site and OWO haven't been introduced yet. Introduce them? " : "Got a site TIK doesn't open yet? Introduce it to OWO. "}Once it's added, OWO gives this site its special treatment: this link and every one after it from the same site.</p>
+    <div class="caps" style="margin-top:14px">Site</div><input type="text" id="sIn" maxlength="300" placeholder="example.com  (or paste any link from it)">
+    <p class="m" id="sNote">Worth a try: sites that lock their videos (paid streaming, logins) still won't open up.</p>
+    <div class="btns"><button class="red" id="sOk">OK</button><button class="txt" data-close>Not now</button></div>`);
+  if (failed) api().host(failed).then(x => $('#sIn').value = x); setTimeout(() => $('#sIn').focus(), 50);
+  $('#sOk').onclick = async () => { const site = await api().add_site($('#sIn').value);
+    if (!site) { $('#sNote').textContent = "That doesn't look like a site"; $('#sNote').style.color = 'var(--red)'; return; }
+    closeSheet(); sound('paste'); owo.react('paste'); failOffered = '';
+    if (failed) { const k = ['video', 'audio'].includes(kind) ? kind : 'video'; link.value = failed; owoSay(`nice to meet you, ${site}!`, true); check(k, k === 'video' ? (h || BEST) : 0); }
+    else say(`${site} added. OWO will remember it.`); };
+  $('#sIn').onkeydown = e => { if (e.key === 'Enter') $('#sOk').click(); };
+}
+async function sitesSheet() {
+  const list = await api().sites();
+  sheet(`<h2>Your sites</h2><p class="m">${list.length ? 'OWO gives links from these sites its special treatment. Click one to remove it.' : "None yet. When a site doesn't work, OWO offers to add it, or add one yourself."}</p>
+    ${list.map(s => `<div class="row" data-site="${esc(s)}" style="cursor:pointer"><div class="v" style="font-size:16px">${esc(s)}</div><span style="color:var(--red);font-size:13.5px">remove</span></div>`).join('')}
+    <div class="btns"><button class="red" id="sAdd">+ Add a site</button><button class="txt" data-close>Done</button></div>`);
+  document.querySelectorAll('[data-site]').forEach(r => r.onclick = async () => { await api().remove_site(r.dataset.site); sitesSheet(); });
+  $('#sAdd').onclick = () => addSiteSheet(null);
+}
+
+// ------------------------------------------------------------ Support & feedback, tip jar, cheers, "who sent you OWO?", what's new
+const SUPPORT_NOTE = 'OWO apps are free, with no ads, made by one person. If one of them made your day easier, a small tip helps keep them coming.';
+const SUPPORT_SOON = 'A worldwide tip jar is on its way ☕ Until then, the kindest tip is free: share OWO with a friend.';
+const CAN_TIP = false;        // flip when the worldwide tip link is ready (TipJar.WORLDWIDE)
+function supportSheet() {
+  sheet(`<h2 style="font-size:26px">tell OWO what you think</h2><textarea id="lM" maxlength="1000" placeholder="An idea, a bug, a kind word…"></textarea><input type="text" id="lR" maxlength="120" placeholder="How can STAR reach you? (optional)">
+    <div class="btns"><button class="red" id="lSend">Send to OWO</button></div><p class="m" id="lNote" style="margin-top:8px">Anonymous, unless you add a way to reach you.</p>
+    <p class="m" style="font-size:12.5px">Prefer email? <span class="link" id="mail" style="text-decoration:underline">starscientist.contact@gmail.com</span></p>
+    <div style="border-top:1px solid var(--line);margin:18px 0"></div>
+    <h2>keep the lab running ♥</h2><h3 style="font:700 28px Grotesk;margin:2px 0 0">Support OWO</h3><p style="opacity:.8">${SUPPORT_NOTE}</p><p style="opacity:.8">${SUPPORT_SOON}</p>
+    <div class="btns"><button class="red" id="supShare">Tell a friend</button><button class="txt" data-close>Close</button></div>`);
+  let busy = false;
+  $('#lSend').onclick = async () => { const m = $('#lM').value.trim(); if (m.length < 2) { $('#lM').focus(); return ($('#lNote').textContent = 'Write a few words first.'); }
+    if (busy) return; busy = true; $('#lNote').textContent = 'Sending…'; const ok = await api().letter(m, $('#lR').value); closeSheet(); owo.react('saved');
+    owoSay(ok ? 'thank you! STAR will read this ♥' : "got it! it's saved and will reach STAR soon ♥", true); };
+  $('#mail').onclick = () => { api().open_link('mailto:starscientist.contact@gmail.com?subject=' + encodeURIComponent('OWO TIK feedback')); copyText('starscientist.contact@gmail.com'); toast('Email address copied too ✓'); };
+  $('#supShare').onclick = shareSheet;
+}
+function tipSheet() {
+  sheet(`<h2>OWO did good today? 🎬</h2><p class="m">${CAN_TIP ? 'A small tip keeps STAR caffeinated and the updates coming ☕' : "Best tip there is: tell one friend about OWO. It's free, and STAR does a happy dance every time."}</p>
+    <div class="btns"><button class="red" id="tY">${CAN_TIP ? 'Tip STAR ☕' : 'Tell a friend'}</button><button class="txt" id="tN">Maybe later</button></div>`);
+  $('#tY').onclick = () => { api().tip_answered(true); CAN_TIP ? supportSheet() : shareSheet(); };
+  $('#tN').onclick = () => { api().tip_answered(false); closeSheet(); };
+}
+function cheerSheet(n) {
+  sheet(`<h2>You brought a friend! 🏆</h2><p>${n === 1 ? 'Someone joined OWO with your invite code. OWO is proud of you.' : `${n} friends have joined OWO with your code. OWO is considering naming a sandwich after you.`}</p>
+    <div class="btns"><button class="red" id="chS">Send it to one more</button><button class="txt" data-close>Nice</button></div>`); sound('saved');
+  $('#chS').onclick = shareSheet;
+}
+function inviteAskSheet() {
+  api().asked_invite();
+  sheet(`<h2>Did a friend send you OWO?</h2><p>Type their invite code. They get a trophy, you get OWO's eternal gratitude.</p>
+    <input type="text" id="iaIn" maxlength="8" placeholder="Their code, like K7F2X" style="text-transform:uppercase;letter-spacing:2px"><p class="m" id="iaWhy"></p>
+    <div class="btns"><button class="red" id="iaGo">Thank my friend</button><button class="txt" data-close>No, I found it myself</button></div>`);
+  setTimeout(() => $('#iaIn').focus(), 50); let busy = false;
+  $('#iaGo').onclick = async () => { if (busy) return; busy = true; $('#iaWhy').textContent = 'Checking…'; const r = await api().redeem($('#iaIn').value); busy = false;
+    if (r == null) { closeSheet(); toast('Done! Your friend just got a trophy 🏆'); inviteTick(); } else $('#iaWhy').textContent = r; };
+}
+function whatsNewSheet(items, ver) {
+  sheet(`<h2>What's new ✨</h2><p class="m">You're on ${esc(ver)}. Here's what OWO has been up to:</p>
+    ${items.map(([t, l]) => `<div style="text-align:left;margin-top:14px"><b style="color:var(--red)">${esc(t)}</b><div style="margin-top:2px">${esc(l)}</div></div>`).join('')}
+    <div class="btns"><button class="red" data-close>Got it, OWO</button></div>`); owo.react('saved');
+}
+
+// ------------------------------------------------------------ BRAG CARDS (Brag.kt): a square picture for socials at each saves milestone
+function cardCanvas(draw) { const c = document.createElement('canvas'); c.width = c.height = 1080; const x = c.getContext('2d'); x.fillStyle = '#131313'; x.fillRect(0, 0, 1080, 1080); draw(x); return c; }
+const QUIPS = ['My gallery is mostly OWO now.', 'Data spent: only what I chose.', 'Offline and still watching.'];
+function bragCard(n, k) {
+  return cardCanvas(x => {
+    for (const y0 of [0, 960]) { x.fillStyle = '#0B0B0B'; x.fillRect(0, y0, 1080, 120); x.fillStyle = '#4A4A4A';
+      for (let px = 22; px < 1080; px += 78) { rrect(x, px, y0 + 18, 46, 30, 8); x.fill(); rrect(x, px, y0 + 72, 46, 30, 8); x.fill(); } }
+    x.save(); x.font = '500 34px Grotesk'; x.letterSpacing = '8px'; x.fillStyle = '#9A958D'; x.textAlign = 'center'; x.textBaseline = 'top'; x.fillText('OWO TIK · SAVED', 540, 190); x.restore(); x.textAlign = 'center'; x.textBaseline = 'top';
+    x.font = '700 260px Grotesk'; x.fillStyle = '#FF5A3C'; x.fillText(String(n), 540, 250);
+    x.font = '500 44px Grotesk'; x.fillStyle = '#F2F0EB'; x.fillText('videos, songs and pictures', 540, 560);
+    const parts = [['video', 'videos'], ['audio', 'songs'], ['picture', 'pictures']].filter(([a]) => k[a]).map(([a, w]) => `${k[a]} ${w}`);
+    if (parts.length > 1) { x.font = '400 36px Grotesk'; x.fillStyle = '#9A958D'; x.fillText(parts.join('  ·  '), 540, 628); }
+    x.font = '600 64px Caveat'; x.fillStyle = '#F2B33D'; x.fillText(QUIPS[n % QUIPS.length], 540, 700);
+    x.font = '700 40px Grotesk'; x.fillStyle = '#F2F0EB'; x.fillText('Made with OWO TIK', 540, 815);
+    x.font = '400 28px Grotesk'; x.fillStyle = '#9A958D'; x.fillText('starscientist7.github.io/owo' + (INV.code ? '  ·  code ' + INV.code : ''), 540, 875);
+  });
+}
+function keepsakeCard(tier) {
+  const crown = tier >= 20, img = $('#keepImg' + (crown ? 'C' : 'P'));
+  return cardCanvas(x => { x.textAlign = 'center'; x.textBaseline = 'top';
+    x.font = '400 32px Grotesk'; x.fillStyle = '#9A958D'; x.fillText('OWO TIK · KEEPSAKE', 540, 70);
+    if (img && img.complete) x.drawImage(img, 300, 130, 480, 480);
+    x.font = '700 100px Grotesk'; x.fillStyle = '#FF5A3C'; x.fillText(crown ? 'Gold Crown' : 'Silver Pin', 540, 615);
+    x.font = '400 42px Grotesk'; x.fillStyle = '#F2F0EB'; x.fillText(`${Math.max(INV.friends, tier)} friends joined OWO with my code`, 540, 745);
+    x.font = '600 48px Caveat'; x.fillStyle = '#F2B33D'; x.fillText(crown ? 'OWO royalty. Bow politely.' : 'Only the well-connected wear this.', 540, 810);
+    x.font = '700 40px Grotesk'; x.fillStyle = '#F2F0EB'; x.fillText(INV.code ? `Get OWO free · use my code ${INV.code}` : 'Get OWO free', 540, 905);
+    x.font = '400 30px Grotesk'; x.fillStyle = '#9A958D'; x.fillText('starscientist7.github.io/owo', 540, 968); });
+}
+async function showOff(canvas, name, caption, onDone) {
+  const path = await api().save_card(canvas.toDataURL('image/png'), name); copyText(caption);
+  closeSheet(); onDone && onDone(); toast('Card saved to your Pictures, caption copied. Post it anywhere ♥'); api().show_card(path);
+}
+async function bragSheet(n) {
+  const k = await api().brag_kinds(), cv = bragCard(n, k); cv.style.cssText = 'width:300px;height:300px;border-radius:14px;margin-top:14px';
+  sheet(`<h2>Show it off? 🎬</h2><p class="m">A card for your socials. Your friends see the number, OWO gets a tiny ad. Everyone wins.</p><div id="cardHere"></div>
+    <div class="btns"><button class="red" id="bY">Save the card</button><button class="txt" id="bN">Not now</button></div>`);
+  $('#cardHere').appendChild(cv);
+  $('#bY').onclick = () => { api().brag_answered(n); showOff(cv, 'OWO-TIK-saves', 'Saved with OWO TIK. Free, no ads: https://starscientist7.github.io/owo/#tik' + (INV.code ? ` (my invite code: ${INV.code})` : '')); };
+  $('#bN').onclick = () => { api().brag_answered(n); closeSheet(); };
+}
+
+// ============================================================ start: REC blinks twice, a flash sweeps the name, then OWO strolls out from behind the (i)
+let lastTouch = Date.now(), lastFact = 0, facts = 0;
+addEventListener('pointerdown', () => lastTouch = Date.now()); addEventListener('keydown', () => lastTouch = Date.now());
+readPal();
+addEventListener('pywebviewready', async () => {
+  try { PREFS = await api().prefs(); THEME = PREFS.theme; SOUND = PREFS.sound; } catch (e) {}
+  applyTheme();
+  try { const s = await api().steps(); BEST = s.best; STEPS = s.steps; } catch (e) {}
+  link.focus(); refreshNet(); setInterval(refreshNet, 30000);
+  refreshShelf(); watch(); setInterval(() => { if (!watching) watch(); }, 3000);     // a queued save may start by itself
+  setTimeout(() => $('#dot').classList.add('blink'), 200);
+  setTimeout(() => { const n = $('#name'); n.classList.add('flash'); setTimeout(() => n.classList.remove('flash'), 850); }, 800);
+  setTimeout(() => owo.enter(), 1700);
+  setTimeout(welcomeOrTip, 2600);
+  try { if (await api().crashed()) setTimeout(() => sheet(`<h2>Oops, OWO tripped over a cable 🙈</h2><p>OWO TIK closed unexpectedly last time. A short note went to STAR (no links, no files) so it gets fixed.</p><div class="btns"><button data-close>OK</button></div>`), 1200); } catch (e) {}
+  setTimeout(async () => { try { const l = await api().share_nudge(); if (l) owo.say(l); } catch (e) {} }, 8000);
+  setTimeout(inviteTick, 2500); setInterval(inviteTick, 60000);
+  setTimeout(upTick, 3000); setInterval(upTick, 20000);
+  setTimeout(replyTick, 6000); setInterval(replyTick, 61000);
+  setInterval(() => { if (document.hasFocus()) api().beat(); }, 3000);
+  setInterval(() => { const now = Date.now();                               // idle 45 s: a short fact (every 3 min at most, 3 per visit)
+    if (now - lastTouch > 45000 && now - lastFact > 180000 && facts < 3 && !$('#dot').classList.contains('live') && document.hasFocus()) { lastFact = now; facts++; owoSay(L.fact()); } }, 5000);
+  dispatchEvent(new Event('focus'));
+});
+</script>
+<img id="keepImgP" src="keepsake_pin.svg" alt="" style="display:none"><img id="keepImgC" src="keepsake_crown.svg" alt="" style="display:none">
+</body></html>

@@ -1,0 +1,67 @@
+"""OWO TIK for PC: settings, folders, version. Shared by every other module (love.py and updater.py import from here)."""
+import json, os, subprocess, sys, threading
+
+VERSION = "1.1"
+APPNAME = "owo-tik-pc"
+DATA = os.path.join(os.environ.get("APPDATA") or os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), APPNAME)
+CONF = os.path.join(DATA, "settings.json")
+WIN = sys.platform.startswith("win")
+NOWIN = 0x08000000 if WIN else 0          # CREATE_NO_WINDOW: helpers never flash a black box on Windows
+KINDS = ("video", "audio", "picture")
+_conf_lock = threading.Lock()
+
+
+def settings():
+    try:
+        with open(CONF, encoding="utf-8") as f: return json.load(f)
+    except (OSError, ValueError): return {}
+
+
+def save_setting(k, v):
+    """settings.json holds the anonymous sign-in, so only this user can read it. v None = forget the setting"""
+    with _conf_lock:
+        s = settings()
+        if v is None: s.pop(k, None)
+        else: s[k] = v
+        os.makedirs(DATA, exist_ok=True)
+        fd = os.open(CONF + ".part", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f: json.dump(s, f)
+        os.replace(CONF + ".part", CONF)
+
+
+def _user_dir(xdg, fallback):
+    d = None
+    if sys.platform.startswith("linux"):
+        try: d = subprocess.run(["xdg-user-dir", xdg], capture_output=True, text=True, timeout=3).stdout.strip()
+        except Exception: d = None
+        if d and os.path.abspath(d) == os.path.expanduser("~"): d = None     # xdg says "home" when the folder isn't set up
+    return d or os.path.join(os.path.expanduser("~"), fallback)
+
+
+def default_folder(kind):
+    """Videos › OWO TIK, Music › OWO TIK, Pictures › OWO TIK (the phone's Movies / Music / Pictures)"""
+    base = {"audio": ("MUSIC", "Music"), "picture": ("PICTURES", "Pictures")}.get(kind, ("VIDEOS", "Videos"))
+    return os.path.join(_user_dir(*base), "OWO TIK")
+
+
+def folder(kind):
+    """where saves of this kind land: the folder picked in About, else the default"""
+    kind = kind if kind in KINDS else "video"
+    f = settings().get("folder_" + kind)
+    return f if f and os.path.isabs(f) else default_folder(kind)
+
+
+def set_folder(kind, path):
+    """path None = back to the default folder"""
+    if kind in KINDS: save_setting("folder_" + kind, os.path.abspath(path) if path else None)
+
+
+def where(kind):
+    """the folder in words, for the page: Videos › OWO TIK"""
+    f = folder(kind); return os.path.basename(os.path.dirname(f)) + " › " + os.path.basename(f)
+
+
+def free_port():
+    """a free local port for the page server: the main window and the helper each get their own (pywebview's fixed 42001 would clash)"""
+    import socket
+    with socket.socket() as k: k.bind(("127.0.0.1", 0)); return k.getsockname()[1]
