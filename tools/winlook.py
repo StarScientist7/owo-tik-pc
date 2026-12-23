@@ -3,7 +3,7 @@ and checks OWO hears the song. For the Windows build machine. Run: python tools/
 import http.server, json, os, subprocess, sys, tempfile, threading, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "owotik"))
 os.environ.setdefault("OWO_LOVE_APP", "owo-test")
-os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required")     # nobody clicks here
+os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required --disable-audio-output")     # nobody clicks here, and the build machine has no sound card: a pretend one
 import webview, app, engine, helper, love, nudge, peek, updater
 from core import save_setting
 OUT = sys.argv[1] if len(sys.argv) > 1 else "."
@@ -44,13 +44,13 @@ def go():
             from PIL import ImageGrab; ImageGrab.grab().save(os.path.join(OUT, n + ".png"))
     now = lambda: js("$('#lkNow').textContent")
     try:
-        time.sleep(4); js("window.ERR=[];addEventListener('unhandledrejection',e=>ERR.push('rej '+e.reason));addEventListener('error',e=>ERR.push('err '+e.message));window.M0=makeOwo;makeOwo=D=>{const o=M0(D);if(D)window.DD=o;return o};0")
+        time.sleep(4); js("window.ERR=[];addEventListener('unhandledrejection',e=>ERR.push('rej '+e.reason));addEventListener('error',e=>ERR.push('err '+e.message));window.SAID=[];const L=console.log;console.log=(...a)=>{SAID.push(a.join(` `));L(...a)};window.ACS=[];const A0=window.AudioContext||window.webkitAudioContext;window.AudioContext=class extends A0{constructor(...a){super(...a);ACS.push(this)}};window.M0=makeOwo;makeOwo=D=>{const o=M0(D);if(D)window.DD=o;return o};0")
         for kind in ("audio", "video"):
             t = time.time()
             js("openLook({url:'https://www.youtube.com/watch?v=x',title:'Test song',who:'The Testers',secs:60,thumb:'icon.png'},'" + kind + "',true,()=>{});0")
             check(kind + " preview plays", wait("$('#lkNow').textContent!='0:00'"), f"after {time.time() - t:.1f}s, note: {js('$(`#lkNote`).textContent')!r}")
             time.sleep(6); a = now(); check(kind + " keeps playing", a not in ("0:00", "0:01"), a)
-            if kind == "audio": time.sleep(6); h = js("JSON.stringify(DD.feels())"); check("OWO hears the beat", json.loads(h).get("dance", 0) > 0, h)
+            if kind == "audio": time.sleep(6); h = js("JSON.stringify(DD.feels())"); check("OWO hears the beat", json.loads(h).get("dance", 0) > 0, h + " " + str(js("JSON.stringify([ACS.map(x=>x.state+` `+x.sampleRate+` `+x.currentTime.toFixed(1)),SAID])")))
             shot("look-" + kind)
             js("window.B=$('#lkBar');B.value=600;B.oninput();B.onchange();0"); ok = wait("/^0:3[6-9]|^0:4/.test($('#lkNow').textContent)&&$('#lkNote').textContent!='loading…'"); time.sleep(2)
             check(kind + " jumps", ok and now() >= "0:36", now())
