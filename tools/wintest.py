@@ -12,13 +12,32 @@ engine.refresh(force=True); check("downloader", bool(engine.ytdlp()), engine.ytd
 check("ffmpeg", bool(engine.tool("ffmpeg")), engine.tool("ffmpeg"))
 print("mark encoders:", mark.encoders())
 hits = engine.search("the night we met lord huron"); check("song search", bool(hits), f"{len(hits or [])} results")
-LINKS = [u for u in (os.environ.get("TESTURL"), "https://www.youtube.com/watch?v=jNQXAC9IVRw", "https://vimeo.com/76979871") if u]
+# video sites turn GitHub's machines away, so the last link is a clip made here and served from this computer
+import functools, http.server, subprocess, tempfile, threading
+clips = tempfile.mkdtemp()
+subprocess.run([engine.tool("ffmpeg"), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=30", "-f", "lavfi", "-i", "sine=f=440:d=30", "-c:v", "libx264", "-preset", "veryfast",
+                "-pix_fmt", "yuv420p", "-g", "60", "-c:a", "aac", "-movflags", "+faststart", os.path.join(clips, "clip.mp4")], check=True)
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):                                                # with byte ranges, like a real site
+        f = os.path.join(clips, "clip.mp4"); n = os.path.getsize(f); a, b = 0, n - 1; h = self.headers.get("Range")
+        if h: x, y = h.split("=")[1].split("-"); a = int(x); b = min(b, int(y)) if y else b
+        self.send_response(206 if h else 200); self.send_header("Content-Type", "video/mp4"); self.send_header("Accept-Ranges", "bytes"); self.send_header("Content-Length", str(b - a + 1))
+        if h: self.send_header("Content-Range", f"bytes {a}-{b}/{n}")
+        self.end_headers()
+        with open(f, "rb") as s: s.seek(a); self.wfile.write(s.read(b - a + 1))
+site = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Quiet); site.handle_error = lambda *a: None; threading.Thread(target=site.serve_forever, daemon=True).start()
+clip = os.path.join(clips, "marked.mp4"); import shutil; shutil.copy(os.path.join(clips, "clip.mp4"), clip)
+print("--- the next line must say 'ends':"); t = time.time(); mark.apply(clip)
+check("mark on a clip", mark.TAG in mark._info(clip)["comment"] and len(mark._packets(clip)) == 900, f"{time.time()-t:.1f}s")
+LINKS = [u for u in (os.environ.get("TESTURL"), "https://www.youtube.com/watch?v=jNQXAC9IVRw", "https://vimeo.com/76979871", f"http://127.0.0.1:{site.server_port}/clip.mp4") if u]
 url = None
 for u in LINKS:
     p = engine.probe("video", engine.BEST, u); print("probe", u, {k: p.get(k) for k in ("bytes", "height", "title", "error")})
     if "error" not in p: url = u; break
 check("data preview", url is not None)
-if url:                                                              # the preview: picture + sound joined into one stream, from the start and after a jump
+own = bool(url) and "127.0.0.1" in url                                # our own clip: no separate sound for a preview (tools/winlook.py plays those), no cover
+if url and not own:                                                  # the preview: picture + sound joined into one stream, from the start and after a jump
     import json, peek, urllib.request
     r = peek.look("video", url, "test") or {}; b = r.get("base")
     for t in (0, 5):
@@ -35,7 +54,8 @@ def save(kind):
     check(f"save {kind}", j["state"] == "done" and f and os.path.getsize(f) > 1000, f"{j.get('msg')} {os.path.getsize(f) if f and os.path.exists(f) else ''} {time.time()-t:.0f}s")
 if url:
     save("video"); print("mark used:", engine.settings().get("mark_enc"))
-    save("audio"); save("picture")
-    check("shelf", len(engine.shelf()) >= 3, str(engine.lab()))
+    save("audio")
+    if not own: save("picture")
+    check("shelf", len(engine.shelf()) >= (2 if own else 3), str(engine.lab()))
 print("FAILED:", fails if fails else "none")
 sys.exit(1 if fails else 0)

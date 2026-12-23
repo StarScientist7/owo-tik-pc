@@ -23,9 +23,12 @@ jobs:
           bin\ffmpeg.exe -hide_banner -encoders | Select-String "h264"
       - name: Libraries
         run: python -m pip install --upgrade pip pywebview==6.2.1 pyinstaller pillow
+      - run: mkdir dist
       - name: Real saves on Windows (video with OWO's mark, MP3, picture, song search)
-        continue-on-error: true
         run: python tools/wintest.py
+      - name: The real window plays a song and a video preview
+        timeout-minutes: 4
+        run: python tools/winlook.py dist
       - name: Program folder (PyInstaller)
         run: >
           pyinstaller --noconfirm --windowed --name "OWO TIK" --icon windows/owo-tik-pc.ico
@@ -65,4 +68,6 @@ jobs:
           path: |
             dist/owo-tik-pc-setup.exe
             dist/screen.png
+            dist/look-audio.png
+            dist/look-video.png
             dist/log.txt
