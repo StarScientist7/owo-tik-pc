@@ -1,5 +1,5 @@
 """OWO TIK for PC: settings, folders, version. Shared by every other module (love.py and updater.py import from here)."""
-import json, os, subprocess, sys, threading
+import json, os, subprocess, sys, threading, time
 
 VERSION = "1.1"
 APPNAME = "owo-tik-pc"
@@ -11,22 +11,37 @@ KINDS = ("video", "audio", "picture")
 _conf_lock = threading.Lock()
 
 
-def settings():
+def _patient(job):
+    """Windows refuses a file that another part of TIK (or an antivirus) has open right now: a moment later it's free"""
+    for i in range(80):
+        try: return job()
+        except PermissionError:
+            if not WIN or i == 79: raise
+            time.sleep(.025)
+
+
+def _read():
     try:
-        with open(CONF, encoding="utf-8") as f: return json.load(f)
-    except (OSError, ValueError): return {}
+        with _patient(lambda: open(CONF, encoding="utf-8")) as f: return json.load(f)
+    except (FileNotFoundError, ValueError): return {}
+
+
+def settings():
+    try: return _read()
+    except OSError: return {}
 
 
 def save_setting(k, v):
     """settings.json holds the anonymous sign-in, so only this user can read it. v None = forget the setting"""
     with _conf_lock:
-        s = settings()
+        s = _read()                         # can't be read = stop here, never save over everything else
         if v is None: s.pop(k, None)
         else: s[k] = v
         os.makedirs(DATA, exist_ok=True)
-        fd = os.open(CONF + ".part", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        part = "%s.%d.part" % (CONF, os.getpid())          # the window and the helper each have their own
+        fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f: json.dump(s, f)
-        os.replace(CONF + ".part", CONF)
+        _patient(lambda: os.replace(part, CONF))
 
 
 def _user_dir(xdg, fallback):

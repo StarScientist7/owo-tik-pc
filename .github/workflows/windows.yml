@@ -24,6 +24,8 @@ jobs:
       - name: Libraries
         run: python -m pip install --upgrade pip pywebview==6.2.1 pyinstaller pillow
       - run: mkdir dist
+      - name: Settings survive two parts of TIK saving at once
+        run: python tools/settest.py
       - name: Real saves on Windows (video with OWO's mark, MP3, picture, song search)
         run: python tools/wintest.py
       - name: The real window plays a song and a video preview
