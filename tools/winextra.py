@@ -47,8 +47,9 @@ def go_watch():
     h = engine._hdrs.get(u.replace("/post", "/two.mp4"), []); check("open in TIK: asks as this browser", any(l.startswith("User-Agent:") and len(l) > 30 for l in h), len(h))
 
 def go_bubble():
-    time.sleep(5); w = webview.windows[0]; js = w.evaluate_js; s = webview.screens[0]; at = lambda: (w.x, w.y, w.width, w.height)
-    p0 = at(); print("screen", s.width, s.height, "record at", p0, flush=True); shot("bubble-1")
+    import faulthandler; faulthandler.dump_traceback_later(60)            # stuck? then say where
+    time.sleep(6); w = webview.windows[0]; js = w.evaluate_js; s = webview.screens[0]; at = lambda: (w.x, w.y, w.width, w.height)
+    p0 = at(); check("bubble: opens at its own size", p0[2:] == helper.dims()[0], p0); print("screen", s.width, s.height, "record at", p0, flush=True); shot("bubble-1")
     js("document.getElementById('rec').scrollTop;pywebview.api.tap().then(()=>document.getElementById('menu').classList.add('on'));0"); time.sleep(1.5); shot("bubble-2")
     js("document.getElementById('q').click();0"); time.sleep(1.5); p = at(); shot("bubble-3")
     check("bubble: menu and list stay on the screen", p[0] >= s.x and p[1] >= s.y and p[0] + p[2] <= s.x + s.width and p[1] + p[3] <= s.y + s.height, p)

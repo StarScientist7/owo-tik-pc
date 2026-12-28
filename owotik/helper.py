@@ -81,8 +81,11 @@ def dims():
     r = round(80 * SIZES[size()]) + 12; return (r, r), (r + 420, r)
 
 class BubbleApi:
-    def __init__(self): self.win = None; self.url = ""; self.home = None
-    def look(self): return {"zoom": SIZES[size()], "cut": WIN}
+    def __init__(self): self._win = None; self.url = ""; self.home = None
+    def look(self):
+        """the page is up"""
+        if WIN: self._win.resize(*dims()[0])                          # Windows opens a small window wider and lower than asked, and the record was cut off. Not any earlier: it upsets the start
+        return {"zoom": SIZES[size()], "cut": WIN}
     def shape(self, parts):
         """Windows can't show a see-through window here: it is cut to the record and its buttons instead. parts = [x, y, width, height, corner] in screen dots"""
         if not WIN: return
@@ -95,7 +98,7 @@ class BubbleApi:
                 one = g.CreateRoundRectRgn(round(x), round(y), round(x + w) + 1, round(y + h) + 1, round(2 * r), round(2 * r))
                 if whole is None: whole = one
                 else: g.CombineRgn(whole, whole, one, 2); g.DeleteObject(one)
-            if whole is not None: u.SetWindowRgn(self.win.native.Handle.ToInt64(), whole, 1)          # Windows owns the shape from here
+            if whole is not None: u.SetWindowRgn(self._win.native.Handle.ToInt64(), whole, 1)          # Windows owns the shape from here
         except Exception as e: print("bubble shape:", repr(e), flush=True)
     def tap(self):
         """the record was clicked: a copied link opens the menu"""
@@ -104,21 +107,21 @@ class BubbleApi:
         self._fit(*dims()[1])                                         # room for the menu, or for OWO's "copy one first"
         if not u: return None
         self.url = u; return u
-    def move_to(self, x, y): self.home = None; self.win.move(int(x), int(y))
+    def move_to(self, x, y): self.home = None; self._win.move(int(x), int(y))
     def _fit(self, w, h):
         """the menu got bigger: all of it stays on the screen, so near an edge the record steps aside and goes back afterwards"""
         try:
-            x, y = self.win.x, self.win.y
+            x, y = self._win.x, self._win.y
             if self.home is None: self.home = (x, y)
             x0, y0 = self.home; s = next((s for s in webview.screens if s.x <= x0 < s.x + s.width and s.y <= y0 < s.y + s.height), None)
             nx, ny = (max(s.x, min(x0, s.x + s.width - w)), max(s.y, min(y0, s.y + s.height - h - 8))) if s else (x0, y0)
-            self.win.resize(w, h)
-            if (nx, ny) != (x, y): self.win.move(nx, ny)
-        except Exception as e: print("bubble menu:", repr(e), flush=True); self.win.resize(w, h)
+            self._win.resize(w, h)
+            if (nx, ny) != (x, y): self._win.move(nx, ny)
+        except Exception as e: print("bubble menu:", repr(e), flush=True); self._win.resize(w, h)
     def grow(self, more): w, h = dims()[1]; self._fit(w, h + (int(more) if more else 0))
     def close_menu(self):
-        self.win.resize(*dims()[0])
-        if self.home and self.home != (self.win.x, self.win.y): self.win.move(*self.home)
+        self._win.resize(*dims()[0])
+        if self.home and self.home != (self._win.x, self._win.y): self._win.move(*self.home)
         self.home = None
     def grab(self, kind, h=0):
         """the ball skips the preview (like the phone's): straight to the save, at the best quality or the one picked from its list"""
@@ -131,7 +134,7 @@ class BubbleApi:
         """right-click on the record: it goes away and STAYS away until switched on again in About"""
         _stay_off()
     def moved(self):
-        try: save_setting("bubble_xy", [self.win.x, self.win.y])
+        try: save_setting("bubble_xy", [self._win.x, self._win.y])
         except Exception: pass
     def _watch(self):
         seq = engine.job()["seq"]; time.sleep(1)
@@ -189,10 +192,9 @@ def run():
     xy = settings().get("bubble_xy") or [None, None]
     win = webview.create_window("OWO TIK bubble", os.path.join(HERE, "ui", "bubble.html"), js_api=api, width=dims()[0][0], height=dims()[0][1],
                                 x=xy[0], y=xy[1], frameless=True, easy_drag=False, on_top=True, transparent=True, resizable=True, focus=False, min_size=(60, 60))
-    api.win = win
+    api._win = win
     def keep():
         z = size()
-        if WIN and win.events.shown.wait(20): win.resize(*dims()[0])  # Windows opens small windows wider and lower than asked: the record was cut off
         while bubble_on():
             time.sleep(1)
             if size() != z:                                        # a new size picked in About: change it live

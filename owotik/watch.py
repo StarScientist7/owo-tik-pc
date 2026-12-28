@@ -109,8 +109,7 @@ class Watch:
     def __init__(self, page, kind, done):
         self.page, self.kind, self.done, self.caught, self.closed = page, kind, done, False, False
         self.c = _Catch(kind)
-        size = room(1000, 780)
-        self.win = webview.create_window(f"Open in TIK · {engine.host(page)}", page, width=size[0], height=size[1], min_size=(520, 520))
+        self.win = webview.create_window(f"Open in TIK · {engine.host(page)}", page, min_size=(520, 520), **room(1000, 780))
         self.win.events.request_sent += self.c.on_request
         self.win.events.closed += lambda: setattr(self, "closed", True)
         threading.Thread(target=self._loop, daemon=True).start()

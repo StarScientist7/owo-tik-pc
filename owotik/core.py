@@ -83,17 +83,18 @@ def free_port():
 
 
 def room(w, h, least=(520, 520)):
-    """a window size that fits this screen, panels and taskbar left free: small laptops are 768 points high, and the bottom buttons must show"""
+    """how a window opens: small laptops are 768 points high and the bottom buttons must show, so it is never bigger than the screen without its
+    panels, and on Windows it is put in the middle of that (Windows itself would let it hang below the taskbar)"""
+    fits = lambda aw, ah: (max(least[0], int(min(w, aw))), max(least[1], int(min(h, ah))))
     try:
         if sys.platform == "win32":
             import ctypes; from ctypes import wintypes
             u = ctypes.windll.user32; r = wintypes.RECT(); u.SystemParametersInfoW(48, 0, ctypes.byref(r), 0)
             try: k = u.GetDpiForSystem() / 96
             except AttributeError: k = 1                                     # Windows before 10
-            aw, ah = (r.right - r.left) / k, (r.bottom - r.top) / k
-        else:
-            import gi; gi.require_version("Gdk", "3.0"); from gi.repository import Gdk
-            d = Gdk.Display.get_default(); a = (d.get_primary_monitor() or d.get_monitor(0)).get_workarea(); aw, ah = a.width, a.height - 40      # 40 = the title bar
-        if aw < 300 or ah < 300: return w, h
-        return max(least[0], int(min(w, aw))), max(least[1], int(min(h, ah)))
-    except Exception: return w, h
+            aw, ah = (r.right - r.left) / k, (r.bottom - r.top) / k; w, h = fits(aw, ah)
+            return {"width": w, "height": h, "x": int(r.left / k + max(0, aw - w) / 2), "y": int(r.top / k + max(0, ah - h) / 2)}
+        import gi; gi.require_version("Gdk", "3.0"); from gi.repository import Gdk
+        d = Gdk.Display.get_default(); a = (d.get_primary_monitor() or d.get_monitor(0)).get_workarea(); w, h = fits(a.width, a.height - 40)      # 40 = the title bar
+    except Exception: pass
+    return {"width": w, "height": h}

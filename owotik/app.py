@@ -236,8 +236,7 @@ def main():
             from gi.repository import GLib; GLib.set_prgname("owo-tik-pc"); GLib.set_application_name("OWO TIK")
             may_sound()
         except Exception: pass
-    size = room(1180, 800, (760, 600))
-    win = webview.create_window("OWO TIK", os.path.join(HERE, "ui", "index.html"), js_api=api, width=size[0], height=size[1], min_size=(760, 600))
+    win = webview.create_window("OWO TIK", os.path.join(HERE, "ui", "index.html"), js_api=api, min_size=(760, 600), **room(1180, 800, (760, 600)))
     api._win = win
     love.opened(); nudge.opened(); helper.ensure()
     updater.tidy(); updater.check()
