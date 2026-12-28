@@ -79,7 +79,7 @@ NOW = {".sv": "timestamp"}
 
 
 def _country():
-    """2 letters from the computer's time zone (Linux), else from its language setting"""
+    """2 letters from the computer's time zone (Linux) or its region (Windows). Never its language: "English (US)" is not America"""
     try:
         z = os.path.realpath("/etc/localtime").split("zoneinfo/")[-1]
         for line in open("/usr/share/zoneinfo/zone.tab", encoding="utf-8"):
@@ -91,14 +91,7 @@ def _country():
             import ctypes
             buf = ctypes.create_unicode_buffer(16)
             if ctypes.windll.kernel32.GetUserDefaultGeoName(buf, 16) and len(buf.value) == 2: return buf.value.upper()
-            if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, 16) and "-" in buf.value: return buf.value.split("-")[-1][:2].upper()
         except Exception: pass
-        return "?"
-    try:
-        import locale
-        loc = locale.getlocale()[0] or ""
-        if "_" in loc: return loc.split("_")[1][:2].upper()
-    except Exception: pass
     return "?"
 
 

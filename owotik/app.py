@@ -2,7 +2,7 @@
 import os, re, subprocess, sys, threading
 import webview
 from core import settings, save_setting, folder, set_folder, where, WIN, VERSION, KINDS, free_port
-import engine, peek, mark, love, updater, watch, nudge, helper
+import cut, engine, peek, mark, love, updater, watch, nudge, helper
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -56,6 +56,8 @@ class Api:
         r = peek.look("video" if kind == "video" else "audio", url, str(job), bool(fresh))
         if r and "key" in r: r["already"] = engine.already(kind, r["key"])
         return r
+    def had(self, kind, url, key="", part=None): return engine.already(kind, (key or engine.url_key(url)) + (cut.Part(*part).key if part else ""))
+    def awake(self, on): stay_up(bool(on))
     def look_close(self, job, base=""):
         engine.stop_ask(str(job))
         if base: peek.close(base)
@@ -64,7 +66,9 @@ class Api:
         if pl:
             for it in pl["items"]: it["had"] = bool(engine.already("video", it["key"]) or engine.already("audio", it["key"]))
         return pl
-    def save(self, kind, url, h=0, title="", key="", group="", thumb=""): return engine.save(kind, url, int(h or engine.BEST), title, key, group, thumb)
+    def save(self, kind, url, h=0, title="", key="", group="", thumb="", part=None):
+        """part = [start s, end s, does it run to the very end] when they want just a piece"""
+        return engine.save(kind, url, int(h or engine.BEST), title, key, group, thumb, part=cut.Part(*part) if part else None)
     def save_many(self, kind, items, group):
         for it in items: engine.save(kind, it["url"], engine.BEST if kind == "video" else 0, it.get("title", ""), it.get("key", ""), group)
         return True
@@ -74,7 +78,7 @@ class Api:
         return len(engine.queue())
     def job(self): return engine.job()
     def cancel(self): engine.cancel()
-    def net(self): return {"metered": updater.metered()}
+    def net(self): return updater.net()
     def shelf(self): return engine.shelf()
     def stack(self, group): return engine.stack(group)
     def lab(self): return engine.lab()
@@ -181,6 +185,41 @@ class Api:
         else: subprocess.Popen(["xdg-open", p], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+_up = [None]
+def stay_up(on):
+    """a video preview is playing: the screen doesn't go dark or lock in the middle of it. It ends with the video, or with TIK"""
+    try:
+        if WIN: return                                                  # Windows' browser engine sees to it by itself
+        from gi.repository import Gio, GLib
+        if on and not _up[0]:
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            for name, path, face, args in (("org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager", GLib.Variant("(susu)", ("owo-tik-pc", 0, "Video preview", 8))),
+                                           ("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver", GLib.Variant("(ss)", ("OWO TIK", "Video preview")))):
+                try:
+                    c = bus.call_sync(name, path, face, "Inhibit", args, None, Gio.DBusCallFlags.NO_AUTO_START, 3000, None).unpack()[0]
+                    _up[0] = (bus, name, path, face, "Uninhibit" if "gnome" in name else "UnInhibit", c); break
+                except GLib.Error: pass
+        elif not on and _up[0]:
+            bus, name, path, face, undo, c = _up[0]; _up[0] = None
+            bus.call_sync(name, path, face, undo, GLib.Variant("(u)", (c,)), None, Gio.DBusCallFlags.NO_AUTO_START, 3000, None)
+    except Exception as e: print("stay up:", repr(e))
+
+
+def may_sound():
+    """Linux: the browser engine only lets a page start sound within a second or so of a click. A preview is fetched first, so the click was
+    too old by then: the engine said no and the song stood still. TIK's own page may start sound whenever; other sites keep the usual rule"""
+    from webview.platforms import gtk
+    W, usual = gtk.webkit, gtk.BrowserView.on_navigation
+    if not hasattr(W.PolicyDecision, "use_with_policies"): return           # an old engine: the page says Play and waits for a click
+    def nav(self, view, decision, kind):
+        if isinstance(decision, W.NavigationPolicyDecision):
+            act = decision.get_navigation_action()
+            if act.get_frame_name() != "_blank" and (act.get_request().get_uri() or "").startswith("http://127.0.0.1:"):
+                decision.use_with_policies(W.WebsitePolicies(autoplay=W.AutoplayPolicy.ALLOW)); return True
+        return usual(self, view, decision, kind)
+    gtk.BrowserView.on_navigation = nav
+
+
 def main():
     if getattr(sys, "frozen", False):   # the Windows build has no console: keep what it says in a small log
         try:
@@ -195,6 +234,7 @@ def main():
     if sys.platform.startswith("linux"):
         try:                                                     # the taskbar/dock matches the window to owo-tik-pc.desktop (TIK's icon, not a blank one)
             from gi.repository import GLib; GLib.set_prgname("owo-tik-pc"); GLib.set_application_name("OWO TIK")
+            may_sound()
         except Exception: pass
     win = webview.create_window("OWO TIK", os.path.join(HERE, "ui", "index.html"), js_api=api, width=1180, height=800, min_size=(760, 600))
     api._win = win

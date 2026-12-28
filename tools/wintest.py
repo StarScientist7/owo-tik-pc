@@ -30,6 +30,14 @@ site = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Quiet); site.handle_err
 clip = os.path.join(clips, "marked.mp4"); import shutil; shutil.copy(os.path.join(clips, "clip.mp4"), clip)
 print("--- the next line must say 'ends':"); t = time.time(); mark.apply(clip)
 check("mark on a clip", mark.TAG in mark._info(clip)["comment"] and len(mark._packets(clip)) == 900, f"{time.time()-t:.1f}s")
+# JUST A PART: through the door (only the piece's bytes) and out of a whole file; the clip's key frames are 2 s apart, so 3.3 s needs a fresh start joined on
+import cut
+door = cut.Door(f"http://127.0.0.1:{site.server_port}/clip.mp4", {}, os.path.getsize(os.path.join(clips, "clip.mp4")), lambda: False); part, never = cut.Part(3.3, 9.8), lambda: False
+for name, src in (("from the site", door.url), ("from a file", os.path.join(clips, "clip.mp4"))):
+    d = tempfile.mkdtemp(); o = os.path.join(d, "o.mp4"); ok = cut.video(src, src, part, d, o, never); n = len(mark._packets(o)) if ok else 0
+    check("a part " + name, ok and 193 <= n <= 198, f"{n} pictures")
+    o = os.path.join(d, "o.mp3"); check("a part of the sound " + name, cut.song(src, part, o, never) and os.path.getsize(o) > 20000)
+door.close()
 LINKS = [u for u in (os.environ.get("TESTURL"), "https://www.youtube.com/watch?v=jNQXAC9IVRw", "https://vimeo.com/76979871", f"http://127.0.0.1:{site.server_port}/clip.mp4") if u]
 url = None
 for u in LINKS:
@@ -47,14 +55,14 @@ if url and not own:                                                  # the previ
         except Exception as e: n = 0; print(repr(e))
         check(f"preview from {t} s", n > 20000, f"{n} bytes")
     if b: peek.close(b)
-def save(kind):
-    engine.save(kind, url, engine.BEST if kind == "video" else 0); time.sleep(1); t = time.time()
+def save(kind, part=None):
+    engine.save(kind, url, engine.BEST if kind == "video" else 0, part=part); time.sleep(1); t = time.time()
     while engine.job()["state"] == "work" and time.time() - t < 600: time.sleep(1)
     j = engine.job(); f = j.get("file")
-    check(f"save {kind}", j["state"] == "done" and f and os.path.getsize(f) > 1000, f"{j.get('msg')} {os.path.getsize(f) if f and os.path.exists(f) else ''} {time.time()-t:.0f}s")
+    check(f"save {kind}" + (" part" if part else ""), j["state"] == "done" and f and os.path.getsize(f) > 1000, f"{j.get('msg')} {os.path.getsize(f) if f and os.path.exists(f) else ''} {time.time()-t:.0f}s")
 if url:
     save("video"); print("mark used:", engine.settings().get("mark_enc"))
-    save("audio")
+    save("audio"); save("video", cut.Part(2.2, 7.5))
     if not own: save("picture")
     check("shelf", len(engine.shelf()) >= (2 if own else 3), str(engine.lab()))
 print("FAILED:", fails if fails else "none")

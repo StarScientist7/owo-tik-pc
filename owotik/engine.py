@@ -1,10 +1,10 @@
 """OWO TIK for PC: the engine, the phone app's Tik.kt on a computer. yt-dlp fetches (TIK keeps its own fresh copy),
 ffmpeg joins and converts, mark.py adds OWO's mark to videos. Saves run one after another; the page polls job().
 Also here: the size preview, Lower, pictures, song search, playlists, the shelf + lab, and the queue for free Wi-Fi."""
-import base64, hashlib, json, os, re, shutil, stat, subprocess, sys, threading, time, urllib.parse, urllib.request
+import base64, hashlib, json, os, re, shutil, stat, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 from datetime import datetime
 from core import DATA, WIN, NOWIN, settings, save_setting, folder, where
-import love, mark
+import cut, love, mark
 
 EXE = "yt-dlp.exe" if WIN else "yt-dlp"
 OWN = os.path.join(DATA, "engine", EXE)
@@ -15,6 +15,7 @@ BROWSER = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KH
 BEST = 9999                                    # "no limit": the best the site has
 STEPS = [2160, 1440, 1080, 720, 480, 360]      # Lower walks down these
 PL_MAX = 200
+HITS = 18                                      # search results, as on the phone
 
 
 def tool(name):
@@ -126,7 +127,7 @@ def why(raw, url):
 # Sites yt-dlp doesn't know yet: OWO's sniffer opens the page in a hidden browser window, catches the media file the page
 # itself plays (player src, HLS/DASH manifest, og:video) and hands THAT to yt-dlp, with the page as Referer + its cookies.
 # OPEN IN TIK: a visible browser window for sites that only show a post to a real browser (Reddit, at times X/Facebook).
-MEDIA = re.compile(r"\.(m3u8|mpd|mp4|m4v|webm|mov|mp3|m4a|aac|ogg|oga|opus|flac|wav)(\?|#|$)", re.I)
+MEDIA = re.compile(r"\.(m3u8|mpd|mp4|m4v|webm|mov|mp3|m4a|aac|ogg|oga|opus|flac|wav)(\?|#|$)|[?&]format=mp4(&|$)", re.I)
 AUDIO = re.compile(r"\.(mp3|m4a|aac|ogg|oga|opus|flac|wav)(\?|#|$)", re.I)
 SNIFF = None                  # set by app.py: SNIFF(page, kind) -> (media, title, headers) or None (needs a browser window)
 _found = {}                   # page -> (media, title, time)
@@ -242,8 +243,9 @@ def _js():
 
 
 def video_format(h):
-    """highest picture allowed first; at that size H.264 + AAC so it plays everywhere; AV1 only when nothing else exists"""
-    return ["-f", f"bestvideo[height<={h}][vcodec!^=av01]+bestaudio/bestvideo[height<={h}]+bestaudio/best[height<={h}]/best", "-S", "res,vcodec:h264,acodec:m4a"]
+    """highest picture allowed first; at that size H.264 + AAC so it plays everywhere; AV1 only when nothing else exists.
+    "res" counts the SHORT side: with height, a tall video's "480p" came out as 240 x 426 (wide ones pick the same as before)"""
+    return ["-f", "bestvideo[vcodec!^=av01]+bestaudio/bestvideo+bestaudio/best", "-S", f"res:{h},vcodec:h264,acodec:m4a"]
 
 
 def _need_engine():
@@ -258,6 +260,23 @@ def _info_file(url): return os.path.join(INFO, hashlib.sha256(url.encode()).hexd
 def _fresh_info(url):
     f = _info_file(url)
     return f if os.path.isfile(f) and time.time() - os.path.getmtime(f) < 20 * 60 else None
+
+
+def _both(url):
+    """YouTube's answer lists the picture AND the sound, so whoever checked one kind already has the other: a copy of it with the old
+    choice wiped out, for yt-dlp to pick from again (no internet). The caller deletes it. None = nothing fresh to reuse"""
+    f = _fresh_info(url)
+    if not f or not is_youtube(url): return None
+    try:
+        with open(f, encoding="utf-8") as s: d = json.load(s)
+        for k in {k for x in d["formats"] for k in x} | {"requested_formats", "requested_downloads", "format", "format_id"}: d.pop(k, None)
+        b = f"{f}.{threading.get_ident()}.both"
+        with open(b, "w", encoding="utf-8") as s: json.dump(d, s)
+        return b
+    except (OSError, ValueError, KeyError, TypeError) as e: print("both kinds:", repr(e)); return None
+def _drop(f):
+    try: os.remove(f)
+    except OSError: pass
 
 
 def quick_look(url):
@@ -281,8 +300,15 @@ def quick_look(url):
     except Exception: return None
 
 
-def probe(kind, h, url, job=None):
-    """{bytes, secs, height, key, title, thumb, by} or {error, code}: the size of exactly what a save would fetch"""
+def _in_parts(d):
+    """can this one come in pieces, so a part costs only its own data?"""
+    return all(".googlevideo.com/" in (f.get("url") or "") and f.get("protocol") == "https" and f.get("filesize") for f in d.get("requested_formats") or [d])
+
+
+def probe(kind, h, url, job=None, reuse=False, ask=True):
+    """{bytes, secs, height, key, title, thumb, by} or {error, code}: the size of exactly what a save would fetch.
+    reuse = a preview switched between video and audio: answer from the details fetched a moment ago when they have both.
+    ask=False = only from those details: never goes to the site, leaves the saved details alone"""
     url = (url or "").strip()
     y = _need_engine()
     if not y: return {"error": "TIK is still fetching its downloader. Check the internet and try again in a moment.", "code": "engine"}
@@ -290,7 +316,14 @@ def probe(kind, h, url, job=None):
     page, media = url, cached(url)
     if media: url = media
     quick = is_youtube(url) and time.time() - _shut[0] > 600
-    r = _ask(_yt(y, url, fast=quick) + ["-j"] + fmt + _hdr_args(url) + [url], job)
+    r, had, at = None, _both(url) if reuse and not media else None, 0
+    if had:
+        try: at = os.path.getmtime(_info_file(url))
+        except OSError: pass
+        r = _ask([y, "--no-warnings", "-j"] + fmt + ["--load-info-json", had], job); _drop(had)
+        if not stopped(job) and (r.returncode != 0 or not (r.stdout or "").lstrip().startswith("{")): r = had = None      # no use: ask the site
+    if not ask and (r is None or r.returncode != 0 or stopped(job)): return {"error": "", "code": "stopped"}
+    if r is None: r = _ask(_yt(y, url, fast=quick) + ["-j"] + fmt + _hdr_args(url) + [url], job)
     if r.returncode != 0 and quick and not stopped(job):          # quick door shut: the usual, slower way, and no more knocking for 10 minutes
         if why(r.stderr or r.stdout, url)[0] == "gate": _shut[0] = time.time()
         print("quick door shut:", (r.stderr or "")[-300:].strip()); r = _ask(_yt(y, url) + ["-j"] + fmt + _hdr_args(url) + [url], job)
@@ -311,7 +344,9 @@ def probe(kind, h, url, job=None):
     if media: d["title"] = title_for(page) or d.get("title") or host(page); url = page
     try:
         os.makedirs(INFO, exist_ok=True)
-        with open(_info_file(url), "w", encoding="utf-8") as f: f.write(json.dumps(d) if media else line)      # the save that follows starts at once, no second scan
+        if ask:
+            with open(_info_file(url), "w", encoding="utf-8") as f: f.write(json.dumps(d) if media else line)      # the save that follows starts at once, no second scan
+        if ask and had and at: os.utime(_info_file(url), (at, at))        # its links are as old as the first check
     except OSError: pass
     dur = d.get("duration") or 0
     tot, ok = 0, True
@@ -322,7 +357,8 @@ def probe(kind, h, url, job=None):
     ex = (d.get("extractor_key") or d.get("extractor") or "").lower()
     title = (d.get("title") or "?").replace("\n", " ").strip()
     by = (d.get("uploader") or d.get("channel") or "").strip()
-    return {"bytes": int(tot) if ok and tot else None, "secs": int(dur), "height": d.get("height"),
+    sides = [int(x) for x in (d.get("width"), d.get("height")) if x]          # 1080 x 1920 is 1080p to people
+    return {"bytes": int(tot) if ok and tot else None, "secs": int(dur), "height": min(sides) if d.get("height") else None, "parts": bool(ok and tot and _in_parts(d)),
             "key": url_key(page) if media else f"{ex}:{d['id']}" if d.get("id") else url_key(url), "title": title, "by": by,
             "thumb": d.get("thumbnail") or "", "site": site_name(url),
             "mp3": int(dur * 245000 / 8) if dur else None}
@@ -383,7 +419,7 @@ def search(q):
                             dict(BROWSER, **{"Content-Type": "application/json"}), body, timeout=15))
         out = []
         def walk(o):
-            if len(out) >= 8: return
+            if len(out) >= HITS: return
             if isinstance(o, dict):
                 v = o.get("videoRenderer")
                 if isinstance(v, dict):
@@ -405,7 +441,7 @@ def search(q):
     except Exception as e: print("quick search:", e)
     y = _need_engine()                                           # the slower way: yt-dlp's own search
     if not y: return None
-    r = run([y, "ytsearch8:" + q, "--flat-playlist", "-J", "--no-warnings", "--socket-timeout", "20"], timeout=60)
+    r = run([y, f"ytsearch{HITS}:" + q, "--flat-playlist", "-J", "--no-warnings", "--socket-timeout", "20"], timeout=60)
     try: d = json.loads(r.stdout)
     except ValueError: return None
     return [{"url": f"https://www.youtube.com/watch?v={e['id']}", "title": (e.get("title") or "").replace("\n", " "),
@@ -589,10 +625,12 @@ def cancel():
         except Exception: pass
 
 
-def save(kind, url, h=BEST, title="", key="", group="", thumb="", queued=False):
-    """kind = video | audio | picture. Lines up behind any save already running"""
+def save(kind, url, h=BEST, title="", key="", group="", thumb="", queued=False, part=None):
+    """kind = video | audio | picture; part = a cut.Part when they want just a piece. Lines up behind any save already running"""
+    if kind == "picture": part = None
+    if part: title, key = (title or site_name(url)) + f" ({part.said})", (key or url_key(url)) + part.key
     with _qlock:
-        _line.append(dict(kind=kind, url=url, h=h or BEST, title=title, key=key, group=group, thumb=thumb, queued=queued))
+        _line.append(dict(kind=kind, url=url, h=h or BEST, title=title, key=key, group=group, thumb=thumb, queued=queued, part=part))
         if not _busy():
             _worker[0] = threading.Thread(target=_work, daemon=True); _worker[0].start()
     return True
@@ -655,9 +693,97 @@ def tidy_name(name):
     return rest if rest.lower().startswith(who.lower()) else name
 
 
+# the file's name tells whoever receives it where it came from (the same line as on the phone): "Title - Download more with OWO TIK.mp4"
+NAME_TAG = " - Download more with OWO TIK"
+# yt-dlp's names while it works: 80 letters of title as always, but never past the 255 bytes a file name can have
+O_SONG, O_VIDEO = "%(title.:80).200B.%(ext)s", "%(uploader.:40,channel.:40&{} - |)s%(title.:80).115B.%(ext)s"
+def _cut(name, n=200): return name.encode("utf-8", "ignore")[:n].decode("utf-8", "ignore").strip()
+def tagged(out, name, piece=""):
+    """a free path in out for this name. A long title gives way, never the line: 255 bytes is the most a name can have (some alphabets
+    need 3-4 per letter), and Windows wants the whole path under 260 letters"""
+    stem, ext = os.path.splitext(name); stem = stem[:-len(NAME_TAG)] if stem.endswith(NAME_TAG) else stem; n = 1
+    while True:
+        end = piece + (f" ({n})" if n > 1 else "") + NAME_TAG + ext; s = stem.strip()
+        while s and (len((s + end).encode("utf-8", "replace")) > 240 or WIN and len(os.path.join(out, s + end)) > 250): s = s[:-1]
+        dst = os.path.join(out, (s.rstrip(" .") or "OWO") + end)
+        if not os.path.exists(dst): return dst
+        n += 1
+def _nest(kind):
+    """downloads grow up in here, so a half-done one never touches a file that was saved earlier; the finished one moves out"""
+    d = os.path.join(folder(kind), ".owo-part"); os.makedirs(d, exist_ok=True); return d
+
+
+# ------------------------------------------------------------ JUST A PART of it (cut.py)
+def _piece(it, out, top):
+    """only the piece's own bytes are fetched, from sites that send files in pieces. A path, or None: the whole thing comes instead and is cut here"""
+    kind, url, p = it["kind"], it["url"], it["part"]; stop = lambda: _job.get("cancel")
+    for fresh in (False, True):
+        if fresh: _drop(_info_file(url))
+        r = probe(kind, it["h"], url, reuse=True)                             # picks this kind and size again, from the details that are here already
+        if stop() or not r.get("parts"): return None
+        with open(_info_file(url), encoding="utf-8") as f: d = json.load(f)
+        ask = d.get("requested_formats") or [d]; size = sum(f["filesize"] for f in ask)
+        want = max(1, min(size, size * (p.secs + 5) / max(1, d.get("duration") or 1))); got, lock, far = [0, time.time(), 0], threading.Lock(), [0]
+        def add(n):
+            with lock:
+                got[0] += n; now = time.time()
+                if now - got[1] >= 1: _job["bps"] = int((got[0] - got[2]) / (now - got[1])); got[1], got[2] = now, got[0]
+            _pct(min(1, got[0] / want) * top * .9)
+        tmp = tempfile.mkdtemp(prefix="cut-", dir=out); doors = []
+        try:
+            for f in ask: doors.append(cut.Door(f["url"], f.get("http_headers") or {}, int(f["filesize"]), stop, add))
+            if kind == "audio":
+                dst = os.path.join(tmp, "s.mp3"); done = cut.song(doors[0].url, p, dst, stop)
+                if done: dst = _dress(d, dst, tmp)
+            else: dst = os.path.join(tmp, "v.mp4"); done = cut.video(doors[0].url, doors[-1].url, p, tmp, dst, stop, lambda f: _pct(top * (.9 + f / 10)))
+            if done:
+                who = (d.get("uploader") or d.get("channel") or "").strip() if kind == "video" else ""
+                name = _cut(re.sub(r'[%/\\:*?"<>|\n]', " ", (_cut(who, 57) + " - " if who else "") + _cut(d.get("title") or kind, 120)), 200) or kind
+                end = os.path.join(out, name + (".mp3" if kind == "audio" else ".mp4")); os.replace(dst, end); return end
+        finally:
+            for x in doors: x.close()
+            shutil.rmtree(tmp, ignore_errors=True)
+        if stop(): return None
+        print("piece: no luck", [x.refused for x in doors], flush=True)          # a dead link: once more with new ones
+    return None
+
+
+def _dress(d, song, tmp):
+    """the cover and the names, as a whole song gets them. Trouble with the cover = the song without it"""
+    tags = [x for k, v in (("title", d.get("track") or d.get("title")), ("artist", d.get("artist") or d.get("uploader") or d.get("channel")), ("album", d.get("album")),
+                           ("date", d.get("upload_date"))) if v for x in ("-metadata", f"{k}={v}")]
+    pic, dst, no = os.path.join(tmp, "c"), os.path.join(tmp, "d.mp3"), lambda: _job.get("cancel")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(d["thumbnail"], headers=BROWSER), timeout=15) as a, open(pic, "wb") as f: f.write(a.read(8 << 20))
+        if cut.run(no, "-i", song, "-i", pic, "-map", "0:a", "-map", "1:v", "-c:a", "copy", "-c:v", "mjpeg", "-disposition:v", "attached_pic", "-id3v2_version", "3", *tags, dst): return dst
+    except (KeyError, OSError, ValueError) as e: print("piece cover:", repr(e))
+    return dst if cut.run(no, "-i", song, "-c", "copy", "-id3v2_version", "3", *tags, dst) else song
+
+
+def _cut_here(it, path):
+    """the whole file is here (a site that can't send just a piece): cut the piece out of it"""
+    stop, tmp = lambda: _job.get("cancel"), tempfile.mkdtemp(prefix="cut-", dir=os.path.dirname(path))
+    try:
+        dst = os.path.join(tmp, "o" + (".mp3" if it["kind"] == "audio" else ".mp4"))
+        if not (cut.mp3(path, it["part"], dst, stop) if it["kind"] == "audio" else cut.video(path, path, it["part"], tmp, dst, stop)): return None
+        end = os.path.splitext(path)[0] + os.path.splitext(dst)[1]; _drop(path); os.replace(dst, end); return end
+    finally: shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _real_kind(path):
+    """some sites call their silent clips ".gif", but they are MP4s: go by what's inside, or no player opens them"""
+    b, e = os.path.splitext(path)
+    if e.lower() not in (".gif", ".bin", ".unknown_video"): return path
+    try:
+        with open(path, "rb") as f: head = f.read(8)
+        if head[4:8] == b"ftyp": os.replace(path, b + ".mp4"); return b + ".mp4"
+    except OSError: pass
+    return path
+
+
 def _save(it, again=True):
     kind, url, h = it["kind"], it["url"], it["h"]
-    out = folder(kind); os.makedirs(out, exist_ok=True)
+    out = _nest(kind)
     if kind == "picture": return _save_picture(it, out)
     marking = kind == "video" and mark.on()
     top = 60 if marking else 92 if kind == "audio" else 97         # the download's share of the bar; the rest = converting / OWO's mark
@@ -668,18 +794,24 @@ def _save(it, again=True):
     common = ["--newline", "--progress", "--windows-filenames", "--no-mtime", "--ffmpeg-location", os.path.dirname(ff),
               "--progress-template", "download:TIKP %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(info.format_id)s",
               "--print", "after_move:TIKF %(filepath)s", "-P", out]
+    if it.get("part") and again:
+        path = _piece(it, out, top)
+        if _job.get("cancel"): return _done_cancel()
+        if path: return _marked(it, path, top) if marking else _finish(it, path)
     if kind == "audio": spec = ["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "0", "--embed-metadata", "--embed-thumbnail",
-                               "--convert-thumbnails", "jpg", "-o", "%(title).80s.%(ext)s"]
-    else: spec = video_format(h) + ["--merge-output-format", "mp4", "--embed-metadata", "-o", "%(uploader,channel&{} - |)s%(title).80s.%(ext)s"]
+                               "--convert-thumbnails", "jpg", "-o", O_SONG]
+    else: spec = video_format(h) + ["--merge-output-format", "mp4", "--embed-metadata", "-o", O_VIDEO]
     media = cached(url) or (_sniffed(url, kind) if site_added(url) and not _fresh_info(url) else None)   # caught by Open in TIK / an added site
     if media:                                                       # name it after the page, not the stream file
-        name = re.sub(r'[%/\\:*?"<>|\n]', " ", title_for(url) or it["title"] or host(url)).strip()[:80] or host(url)
-        spec = [x if x not in ("%(title).80s.%(ext)s", "%(uploader,channel&{} - |)s%(title).80s.%(ext)s") else name.replace("%", "%%") + ".%(ext)s" for x in spec]
-    info = _fresh_info(url)
+        name = re.sub(r'[%/\\:*?"<>|\n]', " ", title_for(url) or it["title"] or host(url)).strip()[:80] or host(url); name = _cut(name)
+        spec = [x if x not in (O_SONG, O_VIDEO) else name.replace("%", "%%") + ".%(ext)s" for x in spec]
+    both = None if media else _both(url)                            # the last look may have been at the other kind (video <-> audio)
+    info = both or _fresh_info(url)
     target = media or url
     src = ["--load-info-json", info] if info else [target]
     js = not again                                                  # the quiet retry also brings the JavaScript helper
     ok, path, raw = _run_ytdlp(_yt(y, target, js and not info) + common + spec + _hdr_args(target) + src, top)
+    if both: _drop(both)
     if not ok and info and not _job.get("cancel"):                 # the preview's links went stale: scan the link again
         ok, path, raw = _run_ytdlp(_yt(y, target, js) + common + spec + _hdr_args(target) + [target], top)
     if _job.get("cancel"): return _done_cancel()
@@ -692,14 +824,18 @@ def _save(it, again=True):
             time.sleep(2); return _save(it, again=False)
         print("save failed:", raw[-2000:])
         return _fail(code, msg)
-    nice = os.path.join(os.path.dirname(path), tidy_name(os.path.basename(path)))
-    if nice != path and not os.path.exists(nice):
-        try: os.replace(path, nice); path = nice
-        except OSError: pass
-    _pct(top)
-    if marking:
-        path = mark.apply(path, lambda f: _pct(top + f * (99 - top)), lambda: _job.get("cancel"))
+    _pct(top); path = _real_kind(path)
+    if it.get("part"):
+        path = _cut_here(it, path)
         if _job.get("cancel"): return _done_cancel()
+        if not path: return _fail("other", "TIK couldn't cut that part out. The whole thing should still work.")
+    if marking: return _marked(it, path, top)
+    _finish(it, path)
+
+
+def _marked(it, path, top):
+    path = mark.apply(path, lambda f: _pct(top + f * (99 - top)), lambda: _job.get("cancel"))
+    if _job.get("cancel"): return _done_cancel()
     _finish(it, path)
 
 
@@ -718,11 +854,11 @@ def _save_picture(it, out):
     if not path and not _job.get("cancel"):                       # the site refused a plain fetch / no picture: yt-dlp, then the biggest cover picture
         y = _need_engine()
         if y:
-            base = ["--windows-filenames", "--print", "after_move:TIKF %(filepath)s", "-P", out, "-o", "%(title).80s.%(ext)s"]
+            base = ["--windows-filenames", "--print", "after_move:TIKF %(filepath)s", "-P", out, "-o", O_SONG]
             if p["url"]: ok, path, raw = _run_ytdlp(_yt(y, p["url"]) + base + [p["url"]], 97)
             else:
                 before = set(os.listdir(out))                      # the biggest cover picture yt-dlp can find
-                r = run(_yt(y, url) + ["--skip-download", "--write-thumbnail", "--convert-thumbnails", "jpg", "--windows-filenames", "-P", out, "-o", "%(title).80s.%(ext)s", url], timeout=120)
+                r = run(_yt(y, url) + ["--skip-download", "--write-thumbnail", "--convert-thumbnails", "jpg", "--windows-filenames", "-P", out, "-o", O_SONG, url], timeout=120)
                 new = [os.path.join(out, f) for f in set(os.listdir(out)) - before if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))]
                 path = max(new, key=os.path.getsize) if new else None; raw = r.stderr
             if not path:
@@ -734,7 +870,7 @@ def _save_picture(it, out):
 
 def _fetch(url, ctype, out, name=None):
     name = name or urllib.parse.unquote(urllib.parse.urlparse(url).path.rsplit("/", 1)[-1].split(":")[0]) or "picture"
-    name = re.sub(r'[%/\\:*?"<>|\n]', " ", name).strip()[:80] or "picture"
+    name = re.sub(r'[%/\\:*?"<>|\n]', " ", name).strip()[:80] or "picture"; name = _cut(name)
     ext = "." + (ctype.replace("image/", "").replace("jpeg", "jpg") or "jpg")
     if not re.search(r"\.(jpe?g|png|webp|gif|avif|bmp)$", name, re.I): name += ext
     dst = os.path.join(out, name); b, e = os.path.splitext(dst); n = 1
@@ -758,7 +894,11 @@ def _fetch(url, ctype, out, name=None):
 
 
 def _finish(it, path):
-    title = os.path.splitext(os.path.basename(path))[0] if it["kind"] == "picture" or not it["title"] else it["title"]
+    name = os.path.basename(path) if it["kind"] == "picture" else tidy_name(os.path.basename(path))
+    title = os.path.splitext(name)[0] if it["kind"] == "picture" or not it["title"] else it["title"]          # TIK itself shows the plain title
+    dst = tagged(folder(it["kind"]), name, it["part"].filed if it.get("part") else ""); os.replace(path, dst); path = dst
+    try: os.rmdir(_nest(it["kind"]))                               # goes only when empty: a cancelled one can still carry on later
+    except OSError: pass
     _add_history(it["kind"], it["key"] or url_key(it["url"]), title, path, it["group"])
     try: os.remove(_info_file(it["url"]))
     except OSError: pass

@@ -11,7 +11,8 @@ HEAD = 64 * 1024                     # always allowed: a file's own table of con
 AHEAD = 25                           # seconds
 KEEP = 20 * 60                       # the links are good for longer, but the details behind them are kept this long
 KEY = secrets.token_urlsafe(16)      # nobody else on this computer's browser can guess the address
-_peeks, _open, _srv, _lock = {}, {}, [None], threading.Lock()
+OTHER = {"video": "audio", "audio": "video"}
+_peeks, _open, _srv, _lock, _turns = {}, {}, [None], threading.Lock(), {}
 
 
 # ------------------------------------------------------------ which links to play, out of the details a check already fetched
@@ -59,27 +60,55 @@ def pick(d, kind):
 
 
 def look(kind, url, job, fresh=False):
+    """one at a time per link: switched to Audio while Video was still loading? wait for that answer, it has both"""
+    with _lock: turn = _turns.setdefault(url, threading.Lock())
+    with turn: return None if engine.stopped(job) else _look(kind, url, job, fresh)
+
+
+def _keep(kind, url, r, at):
+    """remember the links of one kind. Video and Audio play the same sound: one record, so what was already fetched of it is used again"""
+    with open(engine._info_file(url), encoding="utf-8") as f: pic, snd = pick(json.load(f), kind)
+    o = _peeks.get((OTHER[kind], url)); s = o and o["snd"]
+    if s and snd and s["url"] == snd["url"]: snd = s
+    p = _peeks[(kind, url)] = {"at": at, "info": r, "pic": pic, "snd": snd}
+    return p
+
+
+def _ahead(kind, url, o):
+    """while Video plays, get Audio's details ready (and the other way round), so switching starts at once. Costs no data: the site isn't asked"""
+    try:
+        if o["shut"].wait(2.5): return                                  # let this one start first
+        with _lock: turn = _turns.setdefault(url, threading.Lock())
+        with turn:
+            p = _peeks.get((OTHER[kind], url)); mine = _peeks.get((kind, url))
+            if not mine or o["shut"].is_set() or p and time.time() - p["at"] <= KEEP: return
+            r = engine.probe(OTHER[kind], engine.BEST, url, reuse=True, ask=False)
+            if "error" not in r: _keep(OTHER[kind], url, r, mine["at"])
+    except Exception as e: print("preview, the other kind:", repr(e))   # then the switch asks for itself, as before
+
+
+def _look(kind, url, job, fresh):
     """{base, picture, sound, + the details of the real download} or {error} ; None = closed while still asking"""
     k = (kind, url); p = _peeks.get(k)
     if fresh or not p or time.time() - p["at"] > KEEP or not engine._fresh_info(url):
         _peeks.pop(k, None)
         if fresh:
+            _peeks.pop((OTHER[kind], url), None)                        # its links are the same dead ones
             try: os.remove(engine._info_file(url))
             except OSError: pass
-        try: r = engine.probe(kind, engine.BEST, url, job=job)
+        try: r = engine.probe(kind, engine.BEST, url, job=job, reuse=not fresh)
         except Exception as e: print("preview:", repr(e)); r = {"error": engine.why("timed out", url)[1], "code": "net"}
         if engine.stopped(job): return None
         if "error" in r: return r
-        try:
-            with open(engine._info_file(url), encoding="utf-8") as f: pic, snd = pick(json.load(f), kind)
-        except (OSError, ValueError, KeyError, TypeError) as e: print("preview:", repr(e)); pic = snd = None
-        p = _peeks[k] = {"at": time.time(), "info": r, "pic": pic, "snd": snd}
+        try: p = _keep(kind, url, r, time.time())
+        except (OSError, ValueError, KeyError, TypeError) as e: print("preview:", repr(e)); p = _peeks[k] = {"at": time.time(), "info": r, "pic": None, "snd": None}
     out = dict(p["info"], picture=bool(p["pic"]), sound=bool(p["snd"]))
     if p["pic"] or p["snd"]:
         i = secrets.token_urlsafe(9)
         _open[i] = {"v": p["pic"], "a": p["snd"], "secs": p["info"].get("secs") or 0, "t": 0.0, "ahead": AHEAD, "bad": False,
                     "got": 0.0, "turn": 0, "ff": None, "lock": threading.Lock(), "shut": threading.Event()}
         out["base"] = f"http://127.0.0.1:{_port()}/{KEY}/{i}/"
+        threading.Thread(target=_ahead, args=(kind, url, _open[i]), daemon=True).start()
     return out
 
 
@@ -142,7 +171,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         try: t = o["t"] = max(0.0, float(q.get("t", ["0"])[0]))
         except ValueError: t = o["t"]
         if "hungry" in q: o["ahead"] = min(o["secs"] or 600, int(o["ahead"] * 1.6))            # it ran dry: this one needs a longer run-up
-        if what == "jump": _hush(o); o["turn"] += 1; o["got"] = t; t = _keyframe(o, i, t)
+        if what == "jump": _hush(o); o["turn"] += 1; o["got"] = t; t = t if "exact" in q else _keyframe(o, i, t)
         body = json.dumps({"bad": o["bad"], "got": round(o["got"], 1), "from": round(t, 3)}).encode()
         self._head(200, "application/json", len(body)); self.wfile.write(body)
 
@@ -152,10 +181,15 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         except ValueError: t = 0.0
         ff, web = engine.tool("ffmpeg"), all(s["type"].endswith("/webm") for s in (o["v"], o["a"]) if s)
         if not ff: return self._head(501)
+        exact = "exact" in q                                                # JUST A PART: they must hear and see the very spot it cuts at
+        if exact: web = False
         args = [ff, "-v", "error", "-nostdin"]
         for w in ("v", "a"):
-            if o[w]: args += (["-ss", f"{t + (.01 if w == 'v' else 0):.3f}"] if t > 0 else []) + ["-i", _inner(i, w)]
-        args += (["-map", "0:v:0", "-map", "1:a:0"] if o["v"] and o["a"] else ["-map", "0:a:0"] if o["a"] else []) + ["-c", "copy", "-map_metadata", "-1", "-flush_packets", "1"]
+            if o[w]: args += (["-ss", f"{t + (.01 if w == 'v' and not exact else 0):.3f}"] if t > 0 else []) + ["-i", _inner(i, w)]
+        args += (["-map", "0:v:0", "-map", "1:a:0"] if o["v"] and o["a"] else ["-map", "0:a:0"] if o["a"] else [])
+        # a copied picture can only start at a key frame, up to 5 s early: this small one is made afresh from the spot itself
+        args += ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-crf", "24", "-g", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k"] if exact else ["-c", "copy"]
+        args += ["-map_metadata", "-1", "-flush_packets", "1"]
         args += ["-f", "webm"] if web else ["-movflags", "empty_moov+default_base_moof" + ("+frag_keyframe" if o["v"] else ""), "-frag_duration", "500000", "-f", "mp4"]
         p = subprocess.Popen(args + ["pipe:1"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NOWIN)
         _hush(o, p)

@@ -29,8 +29,14 @@ jobs:
       - name: Real saves on Windows (video with OWO's mark, MP3, picture, song search)
         run: python tools/wintest.py
       - name: The real window plays a song and a video preview
-        timeout-minutes: 4
+        timeout-minutes: 6
         run: python tools/winlook.py dist
+      - name: Open in TIK on a strict page
+        timeout-minutes: 3
+        run: python tools/winextra.py watch dist
+      - name: The bubble's menu and quality list
+        timeout-minutes: 3
+        run: python tools/winextra.py bubble dist
       - name: Program folder (PyInstaller)
         run: >
           pyinstaller --noconfirm --windowed --name "OWO TIK" --icon windows/owo-tik-pc.ico
@@ -69,7 +75,5 @@ jobs:
           name: owo-tik-pc-windows
           path: |
             dist/owo-tik-pc-setup.exe
-            dist/screen.png
-            dist/look-audio.png
-            dist/look-video.png
+            dist/*.png
             dist/log.txt

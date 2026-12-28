@@ -81,22 +81,36 @@ def dims():
     r = round(80 * SIZES[size()]) + 12; return (r, r), (r + 420, r)
 
 class BubbleApi:
-    def __init__(self): self.win = None; self.url = ""
+    def __init__(self): self.win = None; self.url = ""; self.home = None
     def look(self): return {"zoom": SIZES[size()]}
     def tap(self):
         """the record was clicked: a copied link opens the menu"""
         from app import clipboard
         u = engine.find_link(clipboard()[:2000] or "")
-        self.win.resize(*dims()[1])                                   # room for the menu, or for OWO's "copy one first"
+        self._fit(*dims()[1])                                         # room for the menu, or for OWO's "copy one first"
         if not u: return None
         self.url = u; return u
-    def move_to(self, x, y): self.win.move(int(x), int(y))
-    def close_menu(self): self.win.resize(*dims()[0])
-    def grab(self, kind):
-        """the ball skips the preview (like the phone's): straight to the save, at the best quality"""
+    def move_to(self, x, y): self.home = None; self.win.move(int(x), int(y))
+    def _fit(self, w, h):
+        """the menu got bigger: all of it stays on the screen, so near an edge the record steps aside and goes back afterwards"""
+        try:
+            x, y = self.win.x, self.win.y
+            if self.home is None: self.home = (x, y)
+            x0, y0 = self.home; s = next((s for s in webview.screens if s.x <= x0 < s.x + s.width and s.y <= y0 < s.y + s.height), None)
+            nx, ny = (max(s.x, min(x0, s.x + s.width - w)), max(s.y, min(y0, s.y + s.height - h - 8))) if s else (x0, y0)
+            self.win.resize(w, h)
+            if (nx, ny) != (x, y): self.win.move(nx, ny)
+        except Exception as e: print("bubble menu:", repr(e), flush=True); self.win.resize(w, h)
+    def grow(self, more): w, h = dims()[1]; self._fit(w, h + (int(more) if more else 0))
+    def close_menu(self):
         self.win.resize(*dims()[0])
+        if self.home and self.home != (self.win.x, self.win.y): self.win.move(*self.home)
+        self.home = None
+    def grab(self, kind, h=0):
+        """the ball skips the preview (like the phone's): straight to the save, at the best quality or the one picked from its list"""
+        self.close_menu()
         if not self.url: return
-        engine.save(kind, self.url, engine.BEST if kind == "video" else 0)
+        engine.save(kind, self.url, int(h) or engine.BEST if kind == "video" else 0)
         threading.Thread(target=self._watch, daemon=True).start()
     def job(self): return engine.job()
     def hide(self):

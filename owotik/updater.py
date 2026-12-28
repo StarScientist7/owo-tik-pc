@@ -36,6 +36,31 @@ def metered():
     return _met[1]
 
 
+_way = [None]
+def _route():
+    """the way out to the internet right now ("" = none). Cheap to read, so the label can follow the network as it changes"""
+    if platform.system() == "Linux":
+        try:
+            with open("/proc/net/route") as f: out = [l.split()[0] + l.split()[2] for l in f if l.split()[1:2] == ["00000000"]]
+            if not out:
+                with open("/proc/net/ipv6_route") as f: out = [l.split()[-1] for l in f if l.startswith("0" * 32 + " 00") and l.split()[-1] != "lo"]
+            return " ".join(out)
+        except OSError: return "?"
+    if platform.system() == "Windows":
+        try:
+            import ctypes
+            return "?" if ctypes.windll.wininet.InternetGetConnectedState(ctypes.byref(ctypes.c_ulong()), 0) else ""
+        except Exception: pass
+    return "?"
+
+
+def net():
+    """for the label at the top; another network = look again at once whether it costs data"""
+    way = _route()
+    if way != _way[0]: _way[0] = way; _met[0] = 0
+    return {"metered": metered(), "offline": not way}
+
+
 def _metered():
     """True on a phone hotspot or anything the computer calls metered (then: download only when asked)"""
     if platform.system() == "Linux" and shutil.which("nmcli"):
