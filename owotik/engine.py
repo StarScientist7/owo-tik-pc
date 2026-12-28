@@ -696,7 +696,7 @@ def tidy_name(name):
 # the file's name tells whoever receives it where it came from (the same line as on the phone): "Title - Download more with OWO TIK.mp4"
 NAME_TAG = " - Download more with OWO TIK"
 # yt-dlp's names while it works: 80 letters of title as always, but never past the 255 bytes a file name can have
-O_SONG, O_VIDEO = "%(title.:80).200B.%(ext)s", "%(uploader.:40,channel.:40&{} - |)s%(title.:80).115B.%(ext)s"
+O_SONG, O_VIDEO = "%(title.:80).200B.%(ext)s", "%(uploader,channel&{:.40} - |)s%(title.:80).115B.%(ext)s"
 def _cut(name, n=200): return name.encode("utf-8", "ignore")[:n].decode("utf-8", "ignore").strip()
 def tagged(out, name, piece=""):
     """a free path in out for this name. A long title gives way, never the line: 255 bytes is the most a name can have (some alphabets

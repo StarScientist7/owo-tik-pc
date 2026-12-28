@@ -11,6 +11,8 @@ html, body { margin: 0; height: 100%; background: transparent !important; overfl
 #disc::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: conic-gradient(from 20deg, #fff0 0 30deg, #ffffff22 40deg, #fff0 60deg 200deg, #ffffff18 215deg, #fff0 235deg); }
 #disc.spin { animation: spin 1.6s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* Windows: the window is cut to these shapes, so no shadows and a dark rim under the ring */
+.cut #rec { background: #101010; border-radius: 50%; } .cut #disc, .cut .b, .cut #list { box-shadow: none; } .cut .b:hover { transform: none; }
 #ring { position: absolute; inset: 0; transform: rotate(-90deg); }
 #ring circle { fill: none; stroke-width: 4; } #ring .bg { stroke: #ffffff30; } #ring .fg { stroke: #FF4A2B; stroke-linecap: round; transition: stroke-dashoffset .4s; }
 #say { position: absolute; left: calc(80px * var(--z, 1) + 12px); top: calc(40px * var(--z, 1) - 8px); white-space: nowrap; background: #121212; color: #fff; font-size: 12px; padding: 6px 10px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
@@ -38,7 +40,11 @@ html, body { margin: 0; height: 100%; background: transparent !important; overfl
 <div id="list"><button data-h="1080">1080p</button><button data-h="720">720p</button><button data-h="480">480p</button><button data-h="360">360p&nbsp; ·&nbsp; least data</button></div>
 <script>
 const $ = s => document.querySelector(s), api = () => window.pywebview.api;
-let sayT; function say(t) { const e = $('#say'); e.textContent = t; e.style.opacity = 1; clearTimeout(sayT); sayT = setTimeout(() => e.style.opacity = 0, 2600); }
+let sayT; function say(t) { const e = $('#say'); e.textContent = t; e.style.opacity = 1; shape(); clearTimeout(sayT); sayT = setTimeout(() => { e.style.opacity = 0; shape(); }, 2600); }
+// Windows only: tell the window which parts of it exist right now
+let cut = false; function shape() { if (!cut) return; requestAnimationFrame(() => { const d = devicePixelRatio, all = [$('#rec')];
+  if ($('#menu').classList.contains('on')) all.push(...document.querySelectorAll('#menu .b')); if ($('#list').classList.contains('on')) all.push($('#list')); if ($('#say').style.opacity === '1') all.push($('#say'));
+  api().shape(all.map(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e).borderRadius; return [r.left * d, r.top * d, r.width * d, r.height * d, (c.endsWith('%') ? r.width / 2 : parseFloat(c)) * d]; })); }); }
 // click = open the menu; hold and drag = move the record (like the phone's long-press drag)
 let down = null, moved = false;
 $('#rec').addEventListener('contextmenu', e => { e.preventDefault(); down = null; api().hide(); });
@@ -61,6 +67,7 @@ async function tick() {
   const busy = j.state === 'work'; $('#disc').classList.toggle('spin', busy);
   $('#fg').style.strokeDashoffset = busy && j.pct >= 0 ? 232.5 * (1 - j.pct / 100) : 232.5;
 }
-function setZoom(z) { document.documentElement.style.setProperty('--z', z); }
-addEventListener('pywebviewready', async () => { try { setZoom((await api().look()).zoom); } catch (e) {} setInterval(tick, 800); });
+function setZoom(z) { document.documentElement.style.setProperty('--z', z); shape(); }
+new MutationObserver(shape).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+addEventListener('pywebviewready', async () => { try { const l = await api().look(); cut = l.cut; document.documentElement.classList.toggle('cut', cut); setZoom(l.zoom); } catch (e) {} setInterval(tick, 800); });
 </script></body></html>

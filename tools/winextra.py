@@ -2,6 +2,7 @@
 watch   OPEN IN TIK on a page as strict as Reddit's (no eval, the player in a closed-off box): the card comes up, finds the video, its button hands it over
 bubble  the floating record near the screen's corner: menu, quality list, 480p picked, back where it was. Settings go to a folder of its own."""
 import http.server, os, sys, tempfile, threading, time
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")                 # Windows' own console can't print every sign
 home = tempfile.mkdtemp(); os.environ["APPDATA" if sys.platform == "win32" else "XDG_CONFIG_HOME"] = home
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "owotik"))
 os.environ.setdefault("OWO_LOVE_APP", "owo-test"); os.environ["OWO_NO_HELPER"] = "1"

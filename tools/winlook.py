@@ -1,6 +1,7 @@
 """Opens the real window and plays a song and a video preview in it (a clip made here, served from this computer), jumps, pauses,
 switches between Video, Audio and Picture, and checks OWO hears the song. For the Windows build machine. Run: python tools/winlook.py [folder for pictures]"""
 import http.server, json, os, subprocess, sys, tempfile, threading, time
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")                 # Windows' own console can't print every sign
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "owotik"))
 os.environ.setdefault("OWO_LOVE_APP", "owo-test")
 os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required --disable-audio-output")     # nobody clicks here, and the build machine has no sound card: a pretend one

@@ -80,3 +80,20 @@ def free_port():
     """a free local port for the page server: the main window and the helper each get their own (pywebview's fixed 42001 would clash)"""
     import socket
     with socket.socket() as k: k.bind(("127.0.0.1", 0)); return k.getsockname()[1]
+
+
+def room(w, h, least=(520, 520)):
+    """a window size that fits this screen, panels and taskbar left free: small laptops are 768 points high, and the bottom buttons must show"""
+    try:
+        if sys.platform == "win32":
+            import ctypes; from ctypes import wintypes
+            u = ctypes.windll.user32; r = wintypes.RECT(); u.SystemParametersInfoW(48, 0, ctypes.byref(r), 0)
+            try: k = u.GetDpiForSystem() / 96
+            except AttributeError: k = 1                                     # Windows before 10
+            aw, ah = (r.right - r.left) / k, (r.bottom - r.top) / k
+        else:
+            import gi; gi.require_version("Gdk", "3.0"); from gi.repository import Gdk
+            d = Gdk.Display.get_default(); a = (d.get_primary_monitor() or d.get_monitor(0)).get_workarea(); aw, ah = a.width, a.height - 40      # 40 = the title bar
+        if aw < 300 or ah < 300: return w, h
+        return max(least[0], int(min(w, aw))), max(least[1], int(min(h, ah)))
+    except Exception: return w, h

@@ -1,7 +1,7 @@
 """OWO TIK for PC: the window. A web page in a native window (pywebview); the work lives in engine.py and mark.py."""
 import os, re, subprocess, sys, threading
 import webview
-from core import settings, save_setting, folder, set_folder, where, WIN, VERSION, KINDS, free_port
+from core import settings, save_setting, folder, set_folder, where, WIN, VERSION, KINDS, free_port, room
 import cut, engine, peek, mark, love, updater, watch, nudge, helper
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -236,7 +236,8 @@ def main():
             from gi.repository import GLib; GLib.set_prgname("owo-tik-pc"); GLib.set_application_name("OWO TIK")
             may_sound()
         except Exception: pass
-    win = webview.create_window("OWO TIK", os.path.join(HERE, "ui", "index.html"), js_api=api, width=1180, height=800, min_size=(760, 600))
+    size = room(1180, 800, (760, 600))
+    win = webview.create_window("OWO TIK", os.path.join(HERE, "ui", "index.html"), js_api=api, width=size[0], height=size[1], min_size=(760, 600))
     api._win = win
     love.opened(); nudge.opened(); helper.ensure()
     updater.tidy(); updater.check()

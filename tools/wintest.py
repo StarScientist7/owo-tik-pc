@@ -1,6 +1,7 @@
 """Windows check of the real work, no window: fetch the downloader, then save a video (with OWO's mark),
 an MP3 and a picture with the bundled ffmpeg, and search for a song. Run: python tools/wintest.py"""
 import os, sys, time
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")                 # Windows' own console can't print every sign
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "owotik"))
 os.environ.setdefault("OWO_LOVE_APP", "owo-test")
 import engine, mark
@@ -64,6 +65,7 @@ if url:
     save("video"); print("mark used:", engine.settings().get("mark_enc"))
     save("audio"); save("video", cut.Part(2.2, 7.5))
     if not own: save("picture")
+    check("name without a maker is clean", all("[]" not in n for n in os.listdir(engine.folder("video"))), str(os.listdir(engine.folder("video"))))
     check("shelf", len(engine.shelf()) >= (2 if own else 3), str(engine.lab()))
 print("FAILED:", fails if fails else "none")
 sys.exit(1 if fails else 0)

@@ -82,7 +82,21 @@ def dims():
 
 class BubbleApi:
     def __init__(self): self.win = None; self.url = ""; self.home = None
-    def look(self): return {"zoom": SIZES[size()]}
+    def look(self): return {"zoom": SIZES[size()], "cut": WIN}
+    def shape(self, parts):
+        """Windows can't show a see-through window here: it is cut to the record and its buttons instead. parts = [x, y, width, height, corner] in screen dots"""
+        if not WIN: return
+        try:
+            import ctypes
+            g, u, P = ctypes.windll.gdi32, ctypes.windll.user32, ctypes.c_void_p
+            g.CreateRoundRectRgn.restype = P; g.CombineRgn.argtypes = [P, P, P, ctypes.c_int]; g.DeleteObject.argtypes = [P]; u.SetWindowRgn.argtypes = [P, P, ctypes.c_int]
+            whole = None
+            for x, y, w, h, r in parts:
+                one = g.CreateRoundRectRgn(round(x), round(y), round(x + w) + 1, round(y + h) + 1, round(2 * r), round(2 * r))
+                if whole is None: whole = one
+                else: g.CombineRgn(whole, whole, one, 2); g.DeleteObject(one)
+            if whole is not None: u.SetWindowRgn(self.win.native.Handle.ToInt64(), whole, 1)          # Windows owns the shape from here
+        except Exception as e: print("bubble shape:", repr(e), flush=True)
     def tap(self):
         """the record was clicked: a copied link opens the menu"""
         from app import clipboard
@@ -178,6 +192,7 @@ def run():
     api.win = win
     def keep():
         z = size()
+        if WIN and win.events.shown.wait(20): win.resize(*dims()[0])  # Windows opens small windows wider and lower than asked: the record was cut off
         while bubble_on():
             time.sleep(1)
             if size() != z:                                        # a new size picked in About: change it live

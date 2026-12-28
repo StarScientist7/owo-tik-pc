@@ -11,6 +11,7 @@ and catches the media file they load, so yt-dlp can fetch it with the page as Re
 import json, threading, time
 import webview
 import engine
+from core import room
 
 # what the page's players point at, the one being watched first (read only). Many sites (Reddit) keep the player in a closed-off box
 # inside the page ("shadow root"), so those are looked into as well. U = the page's address: another post = start again
@@ -108,7 +109,8 @@ class Watch:
     def __init__(self, page, kind, done):
         self.page, self.kind, self.done, self.caught, self.closed = page, kind, done, False, False
         self.c = _Catch(kind)
-        self.win = webview.create_window(f"Open in TIK · {engine.host(page)}", page, width=1000, height=780, min_size=(520, 520))
+        size = room(1000, 780)
+        self.win = webview.create_window(f"Open in TIK · {engine.host(page)}", page, width=size[0], height=size[1], min_size=(520, 520))
         self.win.events.request_sent += self.c.on_request
         self.win.events.closed += lambda: setattr(self, "closed", True)
         threading.Thread(target=self._loop, daemon=True).start()
