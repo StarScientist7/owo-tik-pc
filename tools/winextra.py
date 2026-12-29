@@ -7,7 +7,7 @@ cards   the year card and "OWO saved me N GB": right numbers, right days, offere
 clip    Status clips from a wide video, a tall one and a song: the loudest part, OWO in it, the sound, the preview, cancel leaves nothing"""
 import http.server, os, sys, tempfile, threading, time
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")                 # Windows' own console can't print every sign
-home = tempfile.mkdtemp(); os.environ["APPDATA" if sys.platform == "win32" else "XDG_CONFIG_HOME"] = home
+home = os.path.realpath(tempfile.mkdtemp()); os.environ["APPDATA" if sys.platform == "win32" else "XDG_CONFIG_HOME"] = home
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "owotik"))
 os.environ.setdefault("OWO_LOVE_APP", "owo-test"); os.environ["OWO_NO_HELPER"] = "1"
 import webview, app, engine, helper, love, nudge, updater, watch
@@ -159,6 +159,7 @@ webview.start = start; saved = []; shut = []
 if "dark" in sys.argv: save_setting("theme", "dark")
 if "small" in sys.argv: app.room = lambda *a, **k: {"width": 760, "height": 600}
 if WHAT == "shelf":
+    save_setting("spread_last", time.time())                              # no card over the shelf
     from PIL import Image
     os.makedirs(os.path.join(home, "files")); rows = []
     for i in range(700):
