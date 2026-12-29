@@ -82,7 +82,10 @@ def refresh(force=False):
             import updater
             if updater.metered() and age < 10 * 86400: return
         try: tag = _latest_tag()
-        except Exception: return                                   # offline: the copy we have (or the system's) carries on
+        except Exception as e:
+            print("engine version:", repr(e))
+            if os.path.isfile(OWN): return                         # offline: the copy we have carries on
+            tag = ""                                               # none yet: fetching it doesn't need the number
         if os.path.isfile(OWN) and tag == s.get("engine_ver"): save_setting("engine_at", time.time()); return
         os.makedirs(os.path.dirname(OWN), exist_ok=True)
         part = OWN + ".part"
