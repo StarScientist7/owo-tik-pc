@@ -11,12 +11,15 @@ The computer side of [OWO TIK for Android](https://github.com/StarScientist7/owo
 - **Paste a link, pick what you want:** the video (MP4), the song (MP3 with its cover) or the picture.
 - **Or just type a song.** Search by name, no link needed.
 - **Listen or watch first.** Click ▶ on a result to preview it before you download. On a phone hotspot, TIK asks first.
+- **Keep just the good part.** Click ✂ in the preview and save only the bit you want, as video or sound.
+- **Video, sound or picture:** switch right in the preview.
 - **OWO dances to the song** in the preview: somersaults for a lively one, a slow sway for a sad one.
 - **See the size first.** Too big? Pick a lower quality and see the new size.
 - **Wait for free Wi-Fi.** On a hotspot, queue it and TIK saves it later by itself.
+- **Open in TIK.** Some sites only show a video to a browser. TIK opens the page in its own window, and you save it from there.
 - **"Already on your shelf"** warning, so you never download the same thing twice.
 - **Your shelf** keeps everything you've saved one click away, newest first or A to Z.
-- **A floating record** (off until you switch it on) that saves the link you just copied, from any window.
+- **A floating record** (off until you switch it on) that saves the link you just copied, from any window, in the quality you pick.
 - **Meet OWO.** A little DJ who lives in the window. Pick him up and drop him anywhere.
 
 Videos land in `Videos/OWO TIK`, songs in `Music/OWO TIK` and pictures in `Pictures/OWO TIK`. Saved videos up to 5 minutes carry OWO's little mark in the corner for the first and last 3 seconds; you can switch it off once 5 friends have joined with your invite code.

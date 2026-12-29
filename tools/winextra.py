@@ -61,8 +61,8 @@ def go_bubble():
 def go_shelf():
     time.sleep(4); js = webview.windows[0].evaluate_js; seen = "[...document.querySelectorAll('#shelf canvas')].filter(c=>{const r=c.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0})"
     full = f"(()=>{{const on={seen};return on.length>3&&on.every(c=>[...Art.all].find(a=>a.cv===c)?.img)}})()"
-    check("shelf: all of it is listed", until(lambda: js("shelfRows.length") == 700, 15), js("shelfRows.length")); check("shelf: pictures arrive", until(lambda: js(full))); shot("shelf-1")
-    js("$('#shelfSort').click();0"); names = js("shelfRows.map(r=>r.title)"); check("shelf: A to Z", names[:3] == ["\u201cA\u201d first", "Clip 1", "Clip 2"] and names[-1] == "Zoo", names[:3] + names[-1:]); time.sleep(1); shot("shelf-2")
+    check("shelf: all of it is listed", until(lambda: js("shelfRows.length") == 700, 15), js("shelfRows.length")); check("shelf: pictures arrive", until(lambda: js(full))); shot("shelf-1"); wide = "(()=>{const e=[...document.querySelectorAll('#shelf .item')],y=e[0].getBoundingClientRect().top;return e.filter(x=>Math.abs(x.getBoundingClientRect().top-y)<2).length})()"; cols = js(wide)
+    js("$('#shelfSort').click();0"); check("shelf: as many tiles across after sorting", js(wide) == cols > 1, [cols, js(wide)]); names = js("shelfRows.map(r=>r.title)"); check("shelf: A to Z", names[:3] == ["\u201cA\u201d first", "Clip 1", "Clip 2"] and names[-1] == "Zoo", names[:3] + names[-1:]); time.sleep(1); shot("shelf-2")
     check("shelf: sorting is remembered", until(lambda: engine.settings().get("shelf_az") is True, 5))
     end = lambda: js("(()=>{const b=innerWidth>999?$('#right'):$('#app');b.scrollTop+=4000;return shelfDrawn===700&&b.scrollTop+b.clientHeight>=b.scrollHeight-3})()")
     check("shelf: down to the very end", until(end)); check("shelf: pictures at the end", until(lambda: js(full))); shot("shelf-3")

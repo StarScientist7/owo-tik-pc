@@ -890,7 +890,8 @@ function drawShelf(rows) {
   Promise.all(fresh.map(r => shelfPic(r))).then(ds => { if (key === shelfKey) shelfMem = ds.filter(Boolean).map(d => { const i = new Image(); i.src = d; return i; }); });
 }
 function layShelf() {
-  const box = $('#shelf'), had = shelfDrawn; shelfWide = box.clientWidth; shelfCols = Math.max(1, Math.floor((shelfWide + 14) / 142)); box.style.setProperty('--cols', shelfCols);
+  const box = $('#shelf'), had = shelfDrawn, sc = innerWidth > 999 ? $('#right') : $('#app'), pad = getComputedStyle(sc);
+  shelfWide = box.clientWidth; shelfCols = Math.max(1, Math.floor((sc.offsetWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) + 14) / 142)); box.style.setProperty('--cols', shelfCols);      // the scrollbar's own width doesn't count: it comes and goes
   shelfDrawn = 0; shelfBlocks = []; box.innerHTML = ''; moreShelf(Math.max(SHELF_STEP, had)); lookShelf();
 }
 function moreShelf(n) {                                                   // blocks of four rows

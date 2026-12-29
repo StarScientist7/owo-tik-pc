@@ -941,10 +941,11 @@ def brag_kinds():
     return k
 
 # (title, line) for each update: at most 5, at most 2 jokes; empty = no sheet
-WHATS_NEW = [("Listen before you download", "Search for a song, then click ▶ on its picture to hear or watch it first."),
-             ("OWO dances to your song", "Lively song, somersaults. Sad song, he sways with his eyes closed. He's been through things."),
-             ("Much faster saving", "Most videos are ready in a fraction of the time. More scrolling, less waiting."),
-             ("The bubble listens", "Close the floating record and it stays closed.")]
+WHATS_NEW = [("Keep just the good part", "Click ✂ in the preview and save only the bit you want. The other 58 minutes can stay where they are."),
+             ("Video, sound or picture", "Switch right in the preview. The floating record now lets you pick the video quality too."),
+             ("Your whole shelf", "Every download stays on your shelf now. Click \"newest first\" to sort it A to Z."),
+             ("Open in TIK works on stricter sites", "Reddit posts too."),
+             ("Smoother all round", "Previews no longer get stuck, and very long, Japanese and emoji titles all save.")]
 def whats_new(version):
     """after an update only (never on a first install): the new version's notes, once"""
     s = settings(); seen = s.get("whatsnew_seen")

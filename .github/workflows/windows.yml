@@ -77,6 +77,16 @@ jobs:
           $v = python -c "import sys; sys.path.insert(0,'owotik'); import core; print(core.VERSION)"
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" windows\owo-tik-pc.iss
           Get-Item dist\owo-tik-pc-setup.exe | Format-List Name, Length
+      - name: The public version first, used a little, so the next step is a real update
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/StarScientist7/owo-tik-pc/releases/latest/download/owo-tik-pc-setup.exe -OutFile public.exe
+          (Start-Process .\public.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -PassThru).WaitForExit()
+          Start-Process "${env:ProgramFiles}\OWO TIK\OWO TIK.exe"
+          $log = "$env:APPDATA\owo-tik-pc\log.txt"
+          foreach ($i in 1..40) { Start-Sleep 2; if ((Test-Path $log) -and (Select-String -Path $log -Pattern "page ready" -Quiet)) { break } }
+          Start-Sleep 8; Get-Process "OWO TIK" -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          python tools/updatetest.py before
       - name: Install quietly, open, check the page loaded
         shell: pwsh
         run: |
@@ -97,6 +107,7 @@ jobs:
           $bmp.Save("$PWD\dist\screen.png")
           if (Test-Path $log) { "---- app log ----"; Get-Content $log -Tail 60; Copy-Item $log dist\log.txt }
           if (!$ok) { throw "the OWO TIK page never loaded" }
+          python tools/updatetest.py after; if ($LASTEXITCODE) { throw "the update lost something" }
           if (!(Get-Process "OWO TIK" -ErrorAction SilentlyContinue)) { throw "OWO TIK closed by itself" }
       - uses: actions/upload-artifact@v4
         if: always()
