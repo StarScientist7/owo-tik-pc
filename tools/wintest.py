@@ -67,5 +67,6 @@ if url:
     if not own: save("picture")
     check("name without a maker is clean", all("[]" not in n for n in os.listdir(engine.folder("video"))), str(os.listdir(engine.folder("video"))))
     check("shelf", len(engine.shelf()) >= (2 if own else 3), str(engine.lab()))
+    pics = [engine.thumb_data(r["path"], r["kind"]) for r in engine.shelf() if r["kind"] != "audio"]; check("shelf pictures", pics and all(pics), len(pics))
 print("FAILED:", fails if fails else "none")
 sys.exit(1 if fails else 0)

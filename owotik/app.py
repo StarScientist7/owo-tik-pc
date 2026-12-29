@@ -80,6 +80,8 @@ class Api:
     def cancel(self): engine.cancel()
     def net(self): return updater.net()
     def shelf(self): return engine.shelf()
+    def shelf_pic(self, path, kind): return engine.thumb_data(path, kind) if path and os.path.isfile(path) and engine.known_path(path) else None
+    def set_shelf_az(self, on): save_setting("shelf_az", bool(on))
     def stack(self, group): return engine.stack(group)
     def lab(self): return engine.lab()
     def where(self): return {k: where(k) for k in KINDS}
@@ -98,7 +100,7 @@ class Api:
     def prefs(self):
         if not getattr(self, "_seen", False): self._seen = True; print("page ready", flush=True)   # the Windows check looks for this line
         s = settings()
-        return {"theme": s.get("theme", "system"), "sound": s.get("sound", True),
+        return {"theme": s.get("theme", "system"), "sound": s.get("sound", True), "shelf_az": bool(s.get("shelf_az")),
                 "folders": {k: {"path": folder(k), "where": where(k), "custom": bool(s.get("folder_" + k))} for k in KINDS}}
     def set_theme(self, t): save_setting("theme", t if t in ("system", "light", "dark") else "system")
     def set_sound(self, on): save_setting("sound", bool(on))

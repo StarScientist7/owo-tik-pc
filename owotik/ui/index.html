@@ -86,8 +86,8 @@ button.txt { background: transparent; color: var(--muted); font-weight: 500; } b
 #labCard .cols div + div { border-left: 1px solid var(--line); }
 #labCard .n { font-size: 34px; font-weight: 700; line-height: 1.1; } #labCard .w { font-size: 10.5px; font-weight: 600; letter-spacing: 1px; }
 #labCard .sz { color: var(--muted); font-size: 12px; } #labCard .tot { text-align: center; color: var(--muted); margin-top: 10px; font-size: 13px; }
-.shelfHead { display: flex; align-items: flex-end; margin: 26px 0 10px; } .shelfHead .hand { margin-left: auto; font-size: 20px; color: var(--muted); }
-#shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 18px 14px; }
+.shelfHead { display: flex; align-items: flex-end; margin: 26px 0 10px; } .shelfHead .hand { margin: -6px 0 -6px auto; padding: 6px 2px 6px 16px; border: 0; background: transparent; font-size: 20px; line-height: 1.45; white-space: pre; color: var(--muted); } #shelfSort:hover { color: var(--ink); filter: none; }
+.some { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 18px 14px; padding-bottom: 18px; }
 .item { cursor: pointer; text-align: center; position: relative; }
 .item canvas { width: 100%; height: 104px; display: block; transition: transform .15s; } .item:hover canvas { transform: translateY(-3px) rotate(var(--rot, 0deg)); }
 .item div { font-size: 12.5px; font-weight: 500; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -208,7 +208,7 @@ html.owo-near, html.owo-near * { cursor: grab !important; } html.owo-held, html.
 
   <div class="col" id="right">
     <div id="labBox" data-ledge style="display:none"></div>
-    <div class="shelfHead"><div class="caps">Your shelf</div><div class="hand">newest first</div></div>
+    <div class="shelfHead"><div class="caps">Your shelf</div><button class="hand" id="shelfSort" style="visibility:hidden">newest first</button></div>
     <div id="shelf"></div>
   </div>
 </div>
@@ -843,7 +843,7 @@ async function endProgress(j) {
     setTimeout(async () => { if ($('#sheet').classList.contains('on') || $('#dot').classList.contains('live')) return;
       const b = await api().brag_due(); if (b) return bragSheet(b); if (await api().tip_due()) tipSheet(); }, 4000);
     setTimeout(async () => { const s = await refreshShelf(); const it = s.find(x => x.path === j.file);
-      if (it && it.thumb && (j.kind === 'picture' || !gArt.img)) { gArt.setImg(it.thumb); if (j.kind === 'picture') gArt.developIn(); } }, 1200);
+      const pic = it && (j.kind === 'picture' || !gArt.img) && await shelfPic(it); if (pic) { gArt.setImg(pic); if (j.kind === 'picture') gArt.developIn(); } }, 1200);
   } else {
     $('#gInfo').textContent = 'Stopped';
     if (j.state === 'fail') { sound('failed', .8); owo.react('failed'); owoSay(L.failed(), true); say('Failed: ' + j.msg); setTimeout(() => failSheet(j.url, j.code, j.msg), 600); }
@@ -862,27 +862,82 @@ async function refreshNet() { try { const n = await api().net(); metered = n.met
 for (const e of ['online', 'offline']) addEventListener(e, () => setTimeout(refreshNet, 400));
 
 // ------------------------------------------------------------ shelf + your lab
-let labOpen = false, shelfMem = [];
+let labOpen = false, shelfMem = [], shelfAz = false, shelfRows = [], shelfKey = '', shelfDrawn = 0, shelfBlocks = [], shelfCols = 3, shelfWide = 0;
+const SHELF_STEP = 48;
 owo.memories = () => shelfMem;
+/** A to Z the way people read titles: capitals, accents, fancy letters, quotes and emoji at the start don't count; Part 2 before Part 10 */
+function aToZ(rows) {
+  const col = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+  const name = r => { const t = String((r.count > 1 ? r.group : r.title) || '').normalize('NFKC'); return t.replace(/^[^\p{L}\p{N}]+/u, '') || t; };
+  return rows.map(r => [name(r), r]).sort((a, b) => col.compare(a[0], b[0])).map(x => x[1]);
+}
 async function refreshShelf() {
   let rows = []; try { rows = await api().shelf(); } catch (e) {}
-  const box = $('#shelf'); box.innerHTML = '';
-  shelfMem = rows.filter(r => r.thumb).slice(0, 8).map(r => { const i = new Image(); i.src = r.thumb; return i; });
-  if (!rows.length) box.innerHTML = '<div id="empty" class="hand" style="grid-column:1/-1">Empty for now. Your first download lands here.</div>';
-  rows.forEach(r => {
+  drawShelf(rows);
+  try { drawLab(await api().lab()); } catch (e) {}
+  return rows;
+}
+/** the whole shelf, a few rows at a time: more are added as you scroll down */
+function drawShelf(rows) {
+  const box = $('#shelf'), s = $('#shelfSort');
+  s.textContent = (shelfAz ? 'A to Z' : 'newest first') + '  ⇅'; s.style.visibility = rows.length > 1 ? '' : 'hidden';
+  s.title = shelfAz ? 'Sorted A to Z. Click for newest first' : 'Newest first. Click to sort A to Z'; s.setAttribute('aria-label', s.title);
+  s.onclick = () => { shelfAz = !shelfAz; api().set_shelf_az(shelfAz); drawShelf(rows); };
+  const key = JSON.stringify([shelfAz, rows]); if (key === shelfKey) return lookShelf();      // nothing new: stay where they were reading
+  const fresh = rows.filter(r => r.path).slice(0, 8);
+  shelfKey = key; shelfRows = shelfAz ? [...rows.filter(r => r.queued), ...aToZ(rows.filter(r => !r.queued))] : rows;
+  if (rows.length) layShelf(); else { shelfDrawn = 0; shelfBlocks = []; box.innerHTML = '<div id="empty" class="hand">Empty for now. Your first download lands here.</div>'; }
+  Promise.all(fresh.map(r => shelfPic(r))).then(ds => { if (key === shelfKey) shelfMem = ds.filter(Boolean).map(d => { const i = new Image(); i.src = d; return i; }); });
+}
+function layShelf() {
+  const box = $('#shelf'), had = shelfDrawn; shelfWide = box.clientWidth; shelfCols = Math.max(1, Math.floor((shelfWide + 14) / 142)); box.style.setProperty('--cols', shelfCols);
+  shelfDrawn = 0; shelfBlocks = []; box.innerHTML = ''; moreShelf(Math.max(SHELF_STEP, had)); lookShelf();
+}
+function moreShelf(n) {                                                   // blocks of four rows
+  const size = shelfCols * 4, to = Math.min(shelfRows.length, shelfDrawn + n);
+  while (shelfDrawn < to) {
+    const el = document.createElement('div'); el.className = 'some'; $('#shelf').appendChild(el);
+    const b = { el, rows: shelfRows.slice(shelfDrawn, shelfDrawn + size), near: true, arts: [] }; fillBlock(b); shelfBlocks.push(b); shelfDrawn += b.rows.length;
+  }
+}
+function fillBlock(b) {
+  b.el.style.height = '';
+  b.arts = b.rows.map(r => {
     const it = document.createElement('div'); it.className = 'item';
     const cvs = document.createElement('canvas'); it.appendChild(cvs);
     const a = new Art(cvs, r.kind === 'auto' ? 'video' : r.kind).set({ queued: !!r.queued, cover: true });
     if (r.kind === 'picture') { a.caption = r.queued ? 'waiting…' : shortDate(r.date); const rot = [-3, 2, -1.5, 3][(r.title || '').length % 4]; cvs.style.transform = `rotate(${rot}deg)`; it.style.setProperty('--rot', rot + 'deg'); }
-    if (r.thumb) a.setImg(r.thumb);
     if (r.group && r.count > 1) it.insertAdjacentHTML('beforeend', `<div class="badge">▤ ${r.count}</div>`);
-    if (r.kind !== 'picture' || r.queued || r.group) it.insertAdjacentHTML('beforeend', `<div style="color:${r.queued ? 'var(--muted)' : 'inherit'}">${esc(r.queued ? 'Waiting for Wi-Fi' : r.group && r.count > 1 ? r.group : r.title)}</div>`);
+    if (r.kind !== 'picture' || r.queued || r.group || shelfAz) it.insertAdjacentHTML('beforeend', `<div style="color:${r.queued ? 'var(--muted)' : 'inherit'}">${esc(r.queued ? 'Waiting for Wi-Fi' : r.group && r.count > 1 ? r.group : r.title)}</div>`);
     it.title = r.queued ? r.url : r.title;
     it.onclick = () => r.queued ? say('Waiting for free Wi-Fi: it downloads by itself.') : r.group && r.count > 1 ? stackSheet(r.group) : api().open_file(r.path).then(ok => ok || say("Couldn't open it. Maybe it was deleted."));
-    box.appendChild(it);
+    b.el.appendChild(it); return a;
   });
-  try { drawLab(await api().lab()); } catch (e) {}
-  return rows;
+  b.rows.forEach((r, i) => { const a = b.arts[i], here = () => a.cv.isConnected;                    // asked once they're on the page: one that has left it is skipped
+    if (r.path && !(r.miss > 2)) shelfPic(r, here).then(d => { if (d) a.setImg(d); else if (here()) r.miss = (r.miss || 0) + 1; }); });
+}
+/** rows come when they get close and go when they're far, leaving their space: with all of them there, a shelf of 2,000 slowed the whole window down */
+function lookShelf() {
+  const H = innerHeight;
+  for (;;) {
+    const at = shelfBlocks.map(b => b.el.getBoundingClientRect());
+    shelfBlocks.forEach((b, i) => { const near = at[i].bottom > -H && at[i].top < 2 * H; if (near === b.near) return;
+      b.near = near; if (near) fillBlock(b); else { b.el.style.height = at[i].height + 'px'; b.el.replaceChildren(); b.arts = []; } });
+    if (shelfDrawn >= shelfRows.length || $('#shelf').getBoundingClientRect().bottom > 2 * H) return;
+    moreShelf(SHELF_STEP);
+  }
+}
+{ let on = 0, t = 0; const look = () => { if (!on) on = requestAnimationFrame(() => { on = 0; lookShelf(); }); };
+  addEventListener('scroll', look, { capture: true, passive: true });
+  addEventListener('resize', () => { look(); clearTimeout(t); t = setTimeout(() => { if (shelfRows.length && $('#shelf').clientWidth !== shelfWide) layShelf(); }, 200); }); }
+// shelf pictures, two at a time: a fast scroll must not hold up the rest
+const picsHad = new Map(), picsWait = []; let picsBusy = 0;
+const shelfPic = (r, still = () => true) => new Promise(ok => { picsWait.push([r, still, ok]); nextPic(); });
+function nextPic() {
+  while (picsBusy < 2 && picsWait.length) {
+    const [r, still, ok] = picsWait.shift(), had = picsHad.get(r.path); if (had || !still()) { ok(had || null); continue; }       // scrolled past already
+    picsBusy++; api().shelf_pic(r.path, r.kind).catch(() => null).then(d => { picsBusy--; if (d) { picsHad.set(r.path, d); if (picsHad.size > 80) picsHad.delete(picsHad.keys().next().value); } ok(d); nextPic(); });
+  }
 }
 function shortDate(s) { try { const d = new Date(s.replace(' ', 'T')); return d.getDate() + ' ' + d.toLocaleString('en', { month: 'short' }); } catch (e) { return ''; } }
 function labVibe(l) {
@@ -1339,7 +1394,7 @@ function tourStops() {
         $('#btnGo').textContent = 'Get 1080p'; $('#btnGo').style.display = $('#btnLower').style.display = ''; $('#preview').classList.add('on'); } },
       after() { if (demo) { demo = false; $('#preview').classList.remove('on'); } } },
     stQueue(),
-    { t: 'your shelf', b: 'Your downloads as reels, records and Polaroids. Click one to open it. Delete it from its folder and it tidies itself away.', el: () => [document.querySelector('.shelfHead'), $('#shelf')] },
+    { t: 'your shelf', b: 'Everything you\'ve saved, as reels, records and Polaroids. Click one to open it, or click "newest first" to sort A to Z. Delete it from its folder and it tidies itself away.', el: () => [document.querySelector('.shelfHead'), $('#shelf')] },
     stKeep(), stLab()];
 }
 let tourEnd = null;
@@ -1550,7 +1605,7 @@ let lastTouch = Date.now(), lastFact = 0, facts = 0;
 addEventListener('pointerdown', () => lastTouch = Date.now()); addEventListener('keydown', () => lastTouch = Date.now());
 readPal();
 addEventListener('pywebviewready', async () => {
-  try { PREFS = await api().prefs(); THEME = PREFS.theme; SOUND = PREFS.sound; } catch (e) {}
+  try { PREFS = await api().prefs(); THEME = PREFS.theme; SOUND = PREFS.sound; shelfAz = !!PREFS.shelf_az; } catch (e) {}
   applyTheme();
   try { const s = await api().steps(); BEST = s.best; STEPS = s.steps; } catch (e) {}
   link.focus(); refreshNet(); setInterval(() => { if (!document.hidden) refreshNet(); }, 4000);

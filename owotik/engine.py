@@ -508,59 +508,61 @@ def make_thumb(path, kind):
     out = _thumb_path(path)
     if os.path.isfile(out): return out
     os.makedirs(THUMBS, exist_ok=True)
+    part = out[:-4] + "-%d.part.jpg" % threading.get_ident()       # two askers at once never see half a picture
     try:
         if kind == "picture":
             from PIL import Image
             with Image.open(path) as im:
-                im.thumbnail((360, 360)); im.convert("RGB").save(out, "JPEG", quality=82)
+                im.thumbnail((360, 360)); im.convert("RGB").save(part, "JPEG", quality=82)
         else:
             ff = tool("ffmpeg")
             for ss in (["-ss", "1"], []) if kind == "video" else ([],):
-                r = run([ff, "-y", "-v", "error"] + ss + ["-i", path, "-an", "-frames:v", "1", "-vf", "scale=360:-2", out], timeout=30)
-                if r.returncode == 0 and os.path.isfile(out) and os.path.getsize(out) > 0: break
+                r = run([ff, "-y", "-v", "error"] + ss + ["-i", path, "-an", "-frames:v", "1", "-vf", "scale=360:-2", part], timeout=30)
+                if r.returncode == 0 and os.path.isfile(part) and os.path.getsize(part) > 0: break
+        if os.path.isfile(part) and os.path.getsize(part) > 0: os.replace(part, out)
     except Exception as e: print("thumb:", e)
-    return out if os.path.isfile(out) and os.path.getsize(out) > 0 else None
+    try: os.remove(part)
+    except OSError: pass
+    return out if os.path.isfile(out) else None
 
 
-_b64 = {}
 def thumb_data(path, kind):
     """the shelf picture as a data: link the page can show"""
-    if path in _b64: return _b64[path]
     t = make_thumb(path, kind)
     if not t: return None
-    with open(t, "rb") as f: _b64[path] = "data:image/jpeg;base64," + base64.b64encode(f.read()).decode()
-    return _b64[path]
+    with open(t, "rb") as f: return "data:image/jpeg;base64," + base64.b64encode(f.read()).decode()
 
 
-def shelf(n=30, thumbs=True):
-    """newest first; files deleted from the folder drop off. A playlist shows as one stack."""
-    rows, seen = [], set()
+def kept():
+    """newest first: everything saved whose file is still there. Deleted and saved again under the same name = one"""
+    out, seen = [], set()
     for r in reversed(history()):
-        if len(r) < 5 or not r[4] or not os.path.isfile(r[4]): continue
-        g = r[5] if len(r) > 5 else ""
-        if g:
-            if g in seen: continue
-            seen.add(g)
+        if len(r) < 5 or not r[4] or r[4] in seen or not os.path.isfile(r[4]): continue
+        seen.add(r[4]); out.append(r + [""] * (6 - len(r)))
+    return out
+
+
+def shelf():
+    """the whole shelf, newest first; the page asks for the pictures as they come near. A playlist shows as one stack."""
+    rows, stacks = [], {}
+    for r in kept():
+        g = r[5]
+        if g in stacks: stacks[g]["count"] += 1; continue
         rows.append({"date": r[0], "kind": r[1], "title": r[3], "path": r[4], "group": g})
-        if len(rows) >= n: break
-    if rows:
-        allr = history()
-        for x in rows:
-            if x["group"]: x["count"] = sum(1 for r in allr if len(r) > 5 and r[5] == x["group"] and os.path.isfile(r[4]))
-            if thumbs: x["thumb"] = thumb_data(x["path"], x["kind"])
+        if g: stacks[g] = rows[-1]; rows[-1]["count"] = 1
     q = [{"kind": k, "title": "Waiting for Wi-Fi", "queued": True, "url": u} for k, u, _ in queue()]
     return q + rows
 
 
 def stack(group):
-    return [{"title": r[3], "path": r[4], "kind": r[1]} for r in reversed(history()) if len(r) > 5 and r[5] == group and os.path.isfile(r[4])]
+    return [{"title": r[3], "path": r[4], "kind": r[1]} for r in kept() if r[5] == group]
 
 
 def lab():
     """counts + sizes of what's still on this computer"""
     out = {k: {"n": 0, "bytes": 0} for k in ("video", "audio", "picture")}
-    for r in history():
-        if len(r) > 4 and r[1] in out and r[4] and os.path.isfile(r[4]):
+    for r in kept():
+        if r[1] in out:
             out[r[1]]["n"] += 1
             try: out[r[1]]["bytes"] += os.path.getsize(r[4])
             except OSError: pass

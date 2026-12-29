@@ -35,6 +35,10 @@ jobs:
         if: always()
         timeout-minutes: 3
         run: python tools/winextra.py bubble dist
+      - name: A shelf of 700 saves
+        if: always()
+        timeout-minutes: 3
+        run: python tools/winextra.py shelf dist
       - uses: actions/upload-artifact@v4
         if: always()
         with:

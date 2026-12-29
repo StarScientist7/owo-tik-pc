@@ -1,6 +1,7 @@
-"""Two more checks in real windows, for the Windows build machine: python tools/winextra.py watch|bubble [folder for pictures]
+"""Three more checks in real windows, for the Windows build machine: python tools/winextra.py watch|bubble|shelf [folder for pictures]
 watch   OPEN IN TIK on a page as strict as Reddit's (no eval, the player in a closed-off box): the card comes up, finds the video, its button hands it over
-bubble  the floating record near the screen's corner: menu, quality list, 480p picked, back where it was. Settings go to a folder of its own."""
+bubble  the floating record near the screen's corner: menu, quality list, 480p picked, back where it was. Settings go to a folder of its own.
+shelf   700 saves: only the near ones are drawn, A to Z, down to the very end, pictures there"""
 import http.server, os, sys, tempfile, threading, time
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")                 # Windows' own console can't print every sign
 home = tempfile.mkdtemp(); os.environ["APPDATA" if sys.platform == "win32" else "XDG_CONFIG_HOME"] = home
@@ -57,13 +58,31 @@ def go_bubble():
     js("document.querySelector('[data-h=\"480\"]').click();0"); check("bubble: saves 480p", until(lambda: saved and saved[0][2] == 480, 8), saved); time.sleep(1)
     check("bubble: back where it was", abs(at()[0] - p0[0]) <= 2 and abs(at()[1] - p0[1]) <= 2 and abs(at()[2] - p0[2]) <= 2, at()); shot("bubble-4")
 
+def go_shelf():
+    time.sleep(4); js = webview.windows[0].evaluate_js; seen = "[...document.querySelectorAll('#shelf canvas')].filter(c=>{const r=c.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0})"
+    full = f"(()=>{{const on={seen};return on.length>3&&on.every(c=>[...Art.all].find(a=>a.cv===c)?.img)}})()"
+    check("shelf: all of it is listed", until(lambda: js("shelfRows.length") == 700, 15), js("shelfRows.length")); check("shelf: pictures arrive", until(lambda: js(full))); shot("shelf-1")
+    js("$('#shelfSort').click();0"); names = js("shelfRows.map(r=>r.title)"); check("shelf: A to Z", names[:3] == ["\u201cA\u201d first", "Clip 1", "Clip 2"] and names[-1] == "Zoo", names[:3] + names[-1:]); time.sleep(1); shot("shelf-2")
+    check("shelf: sorting is remembered", until(lambda: engine.settings().get("shelf_az") is True, 5))
+    end = lambda: js("(()=>{const b=innerWidth>999?$('#right'):$('#app');b.scrollTop+=4000;return shelfDrawn===700&&b.scrollTop+b.clientHeight>=b.scrollHeight-3})()")
+    check("shelf: down to the very end", until(end)); check("shelf: pictures at the end", until(lambda: js(full))); shot("shelf-3")
+    n = js("document.querySelectorAll('#shelf canvas').length"); check("shelf: only the near ones are drawn", n < 120, n)
+
 def start(f=None, *a, **k):
     def go():
-        try: (go_watch if WHAT == "watch" else go_bubble)()
+        try: {"watch": go_watch, "bubble": go_bubble, "shelf": go_shelf}[WHAT]()
         except Exception as e: check(WHAT + " test", False, repr(e))
         print("FAILED:", fails or "none", flush=True); os._exit(1 if fails else 0)
     threading.Thread(target=go, daemon=True).start(); real(f, *a, **k)
 webview.start = start; saved = []
+if WHAT == "shelf":
+    from PIL import Image
+    os.makedirs(os.path.join(home, "files")); rows = []
+    for i in range(700):
+        p = os.path.join(home, "files", f"{i}.png"); Image.new("RGB", (120, 90), (i * 7 % 255, i * 13 % 255, 120)).save(p)
+        rows.append(f"2026-12-{1 + i % 28:02d} 10:00\tpicture\tk{i}\t{'Zoo' if i == 5 else chr(8220) + 'A' + chr(8221) + ' first' if i == 6 else f'Clip {(i * 37) % 701 + 1}'}\t{p}\t")
+    os.makedirs(engine.DATA, exist_ok=True); open(engine.HIST, "w", encoding="utf-8", newline="\n").write("\n".join(rows) + "\n")
+    save_setting("tour", {"welcomed": True, "opens": 1, "about_tour": True}); app.Api.brag_due = lambda self: 0
 if WHAT == "bubble":
     engine.save = lambda *a, **k: saved.append(a) or True
     app.clipboard = lambda: "https://youtu.be/dQw4w9WgXcQ"

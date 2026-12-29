@@ -15,7 +15,7 @@ The computer side of [OWO TIK for Android](https://github.com/StarScientist7/owo
 - **See the size first.** Too big? Pick a lower quality and see the new size.
 - **Wait for free Wi-Fi.** On a hotspot, queue it and TIK saves it later by itself.
 - **"Already on your shelf"** warning, so you never download the same thing twice.
-- **Your shelf** keeps your latest saves one click away.
+- **Your shelf** keeps everything you've saved one click away, newest first or A to Z.
 - **A floating record** (off until you switch it on) that saves the link you just copied, from any window.
 - **Meet OWO.** A little DJ who lives in the window. Pick him up and drop him anywhere.
 
