@@ -1,7 +1,7 @@
 """OWO TIK for PC: settings, folders, version. Shared by every other module (love.py and updater.py import from here)."""
 import json, os, subprocess, sys, threading, time
 
-VERSION = "1.2"
+VERSION = "1.3"
 APPNAME = "owo-tik-pc"
 DATA = os.path.join(os.environ.get("APPDATA") or os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), APPNAME)
 CONF = os.path.join(DATA, "settings.json")

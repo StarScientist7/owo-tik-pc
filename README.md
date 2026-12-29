@@ -19,6 +19,10 @@ The computer side of [OWO TIK for Android](https://github.com/StarScientist7/owo
 - **Open in TIK.** Some sites only show a video to a browser. TIK opens the page in its own window, and you save it from there.
 - **"Already on your shelf"** warning, so you never download the same thing twice.
 - **Your shelf** keeps everything you've saved one click away, newest first or A to Z.
+- **Share in one paste.** Click the little plane on any save, pick what to send, then press Ctrl + V in any chat.
+- **Made for your Status.** Turn a save into a clip of up to 40 seconds: a song becomes a spinning record, a video keeps its own picture, and OWO dances along.
+- **Easy to pass on:** a QR code to scan, or your invite link.
+- **Cards worth showing off:** your year in TIK, and how much mobile data the Wi-Fi queue saved you.
 - **A floating record** (off until you switch it on) that saves the link you just copied, from any window, in the quality you pick.
 - **Meet OWO.** A little DJ who lives in the window. Pick him up and drop him anywhere.
 
@@ -53,6 +57,8 @@ So the developer can see how many computers use OWO TIK for PC, the app sends a 
 - when you use **Add a site**: just the website's name (for example `example.com`), once per computer. Never the link or the video
 - friend invites, if you use them: your invite code and a one-way scrambled computer tag, so each computer counts once
 - messages you choose to write to STAR in the app
+
+When you share a file, a card or the link, TIK copies it and offers a short text with the download page's address and your invite code. You paste it yourself, wherever you like: TIK never sends anything to anyone by itself, and never looks at your contacts.
 
 Links, file names and searches are never sent to the OWO stats server. You can switch the counts off any time in the app's **i** menu. The app also checks GitHub for updates to itself and to its downloader.
 

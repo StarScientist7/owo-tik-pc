@@ -966,11 +966,11 @@ def brag_kinds():
     return k
 
 # (title, line) for each update: at most 5, at most 2 jokes; empty = no sheet
-WHATS_NEW = [("Keep just the good part", "Click ✂ in the preview and save only the bit you want. The other 58 minutes can stay where they are."),
-             ("Video, sound or picture", "Switch right in the preview. The floating record now lets you pick the video quality too."),
-             ("Your whole shelf", "Every download stays on your shelf now. Click \"newest first\" to sort it A to Z."),
-             ("Open in TIK works on stricter sites", "Reddit posts too."),
-             ("Smoother all round", "Previews no longer get stuck, and very long, Japanese and emoji titles all save.")]
+WHATS_NEW = [("Made for your Status", "Click the little plane on a video or song. TIK finds the best 40 seconds, and OWO dances along."),
+             ("Share in one paste", "Click the plane, pick what to send, then press Ctrl + V in any chat."),
+             ("Bring a friend", "Share now has a code to scan. Friend sitting next to you? No excuses left."),
+             ("Your year in TIK", "Ten saves or more this year? Your lab has a card for you, ready to share."),
+             ("OWO has stickers", "A whole pack for WhatsApp, in the Android app. Scan the code under Share to get them.")]
 def whats_new(version):
     """after an update only (never on a first install): the new version's notes, once"""
     s = settings(); seen = s.get("whatsnew_seen")
