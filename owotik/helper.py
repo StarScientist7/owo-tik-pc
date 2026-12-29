@@ -4,7 +4,7 @@ pick Video / Audio / Picture) and the DAILY HELLO (nudge.py). Both off = no help
 import json, os, re, subprocess, sys, threading, time
 import webview
 from core import settings, save_setting, DATA, WIN, NOWIN, where, free_port
-import engine, nudge, watch
+import engine, nudge, spread, watch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCK = os.path.join(DATA, "helper.lock")
@@ -104,6 +104,7 @@ class BubbleApi:
         """the record was clicked: a copied link opens the menu"""
         from app import clipboard
         u = engine.find_link(clipboard()[:2000] or "")
+        if spread.ours(u): u = None
         self._fit(*dims()[1])                                         # room for the menu, or for OWO's "copy one first"
         if not u: return None
         self.url = u; return u

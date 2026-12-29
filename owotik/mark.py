@@ -83,12 +83,12 @@ def frames(W, d, D=0.0, dark=False):
     return rw, rh, os_
 
 
-def _dark_for(ff, path, secs):
+def _dark_for(ff, path, secs, start=0):
     """STAR: dark mark on bright videos, light on dark. Average brightness of the top-right corner at 5 moments (0..1) > 0.62"""
     try:
         from concurrent.futures import ThreadPoolExecutor
         def look(k):
-            t = secs * (2 * k + 1) / 10 if secs > 0 else 0
+            t = start + (secs * (2 * k + 1) / 10 if secs > 0 else 0)
             r = subprocess.run([ff, "-v", "error", "-ss", f"{t:.2f}", "-i", path, "-frames:v", "1",
                                 "-vf", "crop=iw*0.4:ih*0.18:iw*0.6:0,scale=32:8,format=gray", "-f", "rawvideo", "-"],
                                capture_output=True, timeout=20, creationflags=NOWIN)

@@ -44,6 +44,64 @@ jobs:
         with:
           name: owo-tik-pc-pictures
           path: dist/*.png
+  sharing:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: ffmpeg for Windows (shipped inside the app)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip -OutFile ff.zip
+          Expand-Archive ff.zip ff
+          New-Item -ItemType Directory bin -Force | Out-Null
+          Get-ChildItem ff -Recurse -Include ffmpeg.exe, ffprobe.exe | Copy-Item -Destination bin
+          bin\ffmpeg.exe -hide_banner -encoders | Select-String "h264"
+      - name: Libraries
+        run: python -m pip install --upgrade pip pywebview==6.2.1 pillow
+      - run: mkdir dist
+      - name: Share copies the file, the invite, the QR and the sticker box
+        if: always()
+        timeout-minutes: 4
+        run: python tools/winextra.py share dist
+      - name: The cards
+        if: always()
+        timeout-minutes: 4
+        run: python tools/winextra.py cards dist
+      - name: "A Status clip from a wide video"
+        if: always()
+        timeout-minutes: 5
+        env: { CLIPS: "0" }
+        run: python tools/winextra.py clip dist
+      - name: "A Status clip from a tall video"
+        if: always()
+        timeout-minutes: 5
+        env: { CLIPS: "1" }
+        run: python tools/winextra.py clip dist
+      - name: "A Status clip from a song"
+        if: always()
+        timeout-minutes: 5
+        env: { CLIPS: "2" }
+        run: python tools/winextra.py clip dist
+      - name: "Cancel, refusals, originals untouched"
+        if: always()
+        timeout-minutes: 5
+        env: { CLIPS: "x" }
+        run: python tools/winextra.py clip dist
+      - name: "TIK is closed while OWO still dances"
+        if: always()
+        timeout-minutes: 5
+        env: { CLIPS: "z" }
+        run: python tools/winextra.py clip dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owo-tik-pc-sharing
+          path: |
+            dist/*.png
+            dist/*.mp4
   build:
     runs-on: windows-latest
     timeout-minutes: 40

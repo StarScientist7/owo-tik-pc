@@ -4,7 +4,7 @@ Also here: the size preview, Lower, pictures, song search, playlists, the shelf 
 import base64, hashlib, json, os, re, shutil, stat, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 from datetime import datetime
 from core import DATA, WIN, NOWIN, settings, save_setting, folder, where
-import cut, love, mark
+import cut, love, mark, spread
 
 EXE = "yt-dlp.exe" if WIN else "yt-dlp"
 OWN = os.path.join(DATA, "engine", EXE)
@@ -753,7 +753,7 @@ def _piece(it, out, top):
 def _dress(d, song, tmp):
     """the cover and the names, as a whole song gets them. Trouble with the cover = the song without it"""
     tags = [x for k, v in (("title", d.get("track") or d.get("title")), ("artist", d.get("artist") or d.get("uploader") or d.get("channel")), ("album", d.get("album")),
-                           ("date", d.get("upload_date"))) if v for x in ("-metadata", f"{k}={v}")]
+                           ("date", d.get("upload_date")), ("comment", spread.SONG_NOTE + (" · " + d["webpage_url"] if d.get("webpage_url") else ""))) if v for x in ("-metadata", f"{k}={v}")]
     pic, dst, no = os.path.join(tmp, "c"), os.path.join(tmp, "d.mp3"), lambda: _job.get("cancel")
     try:
         with urllib.request.urlopen(urllib.request.Request(d["thumbnail"], headers=BROWSER), timeout=15) as a, open(pic, "wb") as f: f.write(a.read(8 << 20))
@@ -800,7 +800,7 @@ def _save(it, again=True):
         path = _piece(it, out, top)
         if _job.get("cancel"): return _done_cancel()
         if path: return _marked(it, path, top) if marking else _finish(it, path)
-    if kind == "audio": spec = ["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "0", "--embed-metadata", "--embed-thumbnail",
+    if kind == "audio": spec = ["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "0", "--embed-metadata", "--parse-metadata", spread.SONG_NOTE + ":%(meta_comment)s", "--embed-thumbnail",
                                "--convert-thumbnails", "jpg", "-o", O_SONG]
     else: spec = video_format(h) + ["--merge-output-format", "mp4", "--embed-metadata", "-o", O_VIDEO]
     media = cached(url) or (_sniffed(url, kind) if site_added(url) and not _fresh_info(url) else None)   # caught by Open in TIK / an added site
@@ -934,6 +934,31 @@ def brag_due():
     n = len(history()); m = max([x for x in MILESTONES if n >= x], default=0)
     return m if m > int(settings().get("brag_milestone", 0)) else 0
 def brag_answered(m): save_setting("brag_milestone", int(m))
+DATA_MARKS, YEAR_MIN = (1, 5, 10, 25, 50, 100, 250, 500), 10
+def data_due():
+    """the newest "kept off mobile data" mark reached and not shown yet, in GB, else 0"""
+    n = int(settings().get("waited_bytes", 0)); m = max([x for x in DATA_MARKS if n >= x << 30], default=0)
+    return m if m > int(settings().get("data_mark", 0)) else 0
+def data_answered(gb): save_setting("data_mark", int(gb))
+def year(now=None):
+    """the year in saves, worked out from TIK's own list. Until mid January it's still the one that just ended"""
+    now = now or datetime.now(); y = now.year - (now.month == 1 and now.day <= 15); n = {"video": 0, "audio": 0, "picture": 0}; months, parts = {}, {}
+    for r in history():
+        if len(r) < 2 or not r[0].startswith(f"{y}-"): continue
+        n[r[1] if r[1] in n else "video"] += 1
+        try: t = datetime.strptime(r[0], "%Y-%m-%d %H:%M")
+        except ValueError: continue
+        p = 0 if t.hour < 5 else 1 if t.hour < 12 else 2 if t.hour < 17 else 3 if t.hour < 21 else 4
+        months[t.month] = months.get(t.month, 0) + 1; parts[p] = parts.get(p, 0) + 1
+    top = lambda d: max(d, key=d.get) if d else None
+    return {"year": y, "all": sum(n.values()), **n, "month": ("January February March April May June July August September October November December".split()[top(months) - 1] if months else ""),
+            "mood": ("Mostly after midnight. No regrets.", "Mostly in the morning. Who are you?", "Mostly in the afternoon. Busy, clearly.", "Mostly in the evening. Classic.", "Mostly at night. Sleep can wait.")[top(parts)] if parts else ""}
+def year_due(now=None):
+    """offered by itself once a year, 26 December to 15 January"""
+    now = now or datetime.now()
+    if not (now.month == 12 and now.day >= 26 or now.month == 1 and now.day <= 15): return None
+    y = year(now); return y if y["all"] >= YEAR_MIN and int(settings().get("year_shown", 0)) < y["year"] else None
+def year_answered(y): save_setting("year_shown", int(y))
 def brag_kinds():
     k = {"video": 0, "audio": 0, "picture": 0}
     for r in history():

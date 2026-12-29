@@ -2,7 +2,7 @@
 import os, re, subprocess, sys, threading
 import webview
 from core import settings, save_setting, folder, set_folder, where, WIN, VERSION, KINDS, free_port, room
-import cut, engine, peek, mark, love, updater, watch, nudge, helper
+import clip, cut, engine, peek, mark, love, updater, watch, nudge, helper, spread
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -36,9 +36,11 @@ def clipboard():
 
 
 class Api:
-    def __init__(self): self._win = None
+    def __init__(self): self._win = None; self._cards = set()              # cards saved while TIK is open: only those may be copied
     # ------------------------------------------------ links, the preview, saving (the phone's MainActivity calls)
-    def clip(self): return clipboard()[:2000]
+    def clip(self):
+        t = clipboard()[:2000]; spread.keep_code(t)
+        return "" if spread.ours(engine.find_link(t)) else t                    # OWO's own link is no download: a copied invite stays out of the box
     def find_link(self, s): return engine.find_link(s)
     def is_playlist(self, u): return engine.looks_like_playlist(u)
     def quick(self, url): return engine.quick_look(url)
@@ -94,6 +96,26 @@ class Api:
     def _reveal(self, path):
         if WIN: subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])     # opens the folder with the file picked
         else: self._open(os.path.dirname(path))
+    def share(self, path):
+        """Share on a save: the file itself goes on the clipboard, ready for Ctrl+V in a chat"""
+        return bool(path and os.path.isfile(path) and engine.known_path(path) and spread.copy_file(path))
+    def share_card(self, path): return bool(path in self._cards and os.path.isfile(path) and spread.copy_file(path, sending=False))
+    # a clip for Status: the page draws OWO, clip.py does the rest
+    def clip_ok(self, path, kind): return bool(path and os.path.isfile(path) and engine.known_path(path) and clip.can(path, kind))
+    def clip_start(self, path, kind): return clip.start(path, kind) if path and os.path.isfile(path) and engine.known_path(path) else None
+    def clip_put(self, id, name, pic): return clip.put(id, name, pic)
+    def clip_film(self, id): return clip.film(id)
+    def clip_pct(self, id): return clip.pct(id)
+    def clip_stop(self, id): clip.stop(id)
+    def clip_keep(self, id):
+        p = clip.keep(id)
+        if p: self._cards.add(p); engine.happy(strong=True)
+        return p
+    def words(self): return {"link": spread.link(), "caption": spread.caption()}
+    def ask_too(self): return spread.ask_too_due()
+    def asked_too(self): spread.asked_too()
+    def said_too(self, yes): spread.said_too(bool(yes))
+    def friend_code(self): return spread.friend_code()
     def open_folder(self, kind):
         d = folder(kind); os.makedirs(d, exist_ok=True); self._open(d)
     # ------------------------------------------------ looks + folders
@@ -124,7 +146,7 @@ class Api:
     def crash_js(self, error, where_, stack): love.crash(f"JS {error}", where_, stack)
     def crashed(self): return love.crashed_last_time()
     def beat(self): love.beat()
-    def invite(self): love.refresh_invites(); return dict(love.invite_state(), new=love.new_keepsake())
+    def invite(self, free=True): love.refresh_invites(); return dict(love.invite_state(), new=love.new_keepsake() if free else 0)      # free = no other box is open
     def redeem(self, code):
         r = love.redeem(code); love.refresh_invites(force=True); return r
     def sharing(self): return love.sharing()
@@ -156,9 +178,16 @@ class Api:
     def new_friends(self): n = love.new_friends(); return {"new": n, "brought": love.brought()}
     def ask_invite(self): return love.should_ask_invite()
     def asked_invite(self): love.asked_invite()
-    def brag_due(self): return engine.brag_due()
+    def brag_due(self): return 0 if spread.quiet() else engine.brag_due()
+    def brag_shown(self): spread.shown()
     def brag_answered(self, m): engine.brag_answered(m)
     def brag_kinds(self): return engine.brag_kinds()
+    def data_due(self): return 0 if spread.quiet() else engine.data_due()
+    def data_answered(self, gb): engine.data_answered(gb)
+    def data_costly(self): return love.data_costly()
+    def year(self): return dict(engine.year(), least=engine.YEAR_MIN)
+    def year_due(self): return None if spread.quiet() else engine.year_due()
+    def year_answered(self, y): engine.year_answered(y)
     def save_card(self, data_url, name):
         """a brag/keepsake card (PNG from the page) into the Pictures folder; returns its path"""
         import base64
@@ -166,7 +195,7 @@ class Api:
         d = folder("picture"); os.makedirs(d, exist_ok=True)
         path = os.path.join(d, name + ".png")
         with open(path, "wb") as f: f.write(base64.b64decode(str(data_url).split(",", 1)[-1]))
-        engine.happy(strong=True)
+        engine.happy(strong=True); self._cards.add(path)
         return path
     def show_card(self, path):
         if os.path.dirname(path) == folder("picture"): self._reveal(path)
@@ -175,8 +204,8 @@ class Api:
     def set_bubble_size(self, z): helper.set_size(z); return self.helpers()
     def set_bubble(self, on): helper.set_bubble(bool(on)); return self.helpers()
     def set_hello(self, on): nudge.set_on(bool(on)); helper.ensure(); return self.helpers()
-    def tip_due(self): return engine.tip_due()
-    def tip_answered(self, tipped): engine.tip_answered(bool(tipped))
+    def tip_due(self): return not spread.quiet() and engine.tip_due()
+    def tip_answered(self, tipped): spread.shown(); engine.tip_answered(bool(tipped))
     def whats_new(self): return engine.whats_new(VERSION)
     def open_link(self, url):
         url = str(url).strip()
@@ -257,6 +286,7 @@ def main():
     engine.SNIFF = watch.sniff                                          # ADD A SITE: the hidden-window sniffer
     # not private: OPEN IN TIK keeps a site's sign-in (in TIK's own browser storage, on this computer only)
     webview.start(private_mode=False, http_port=free_port(), storage_path=os.path.join(DATA, "web"), icon=icon if os.path.exists(icon) else None)
+    clip.close()
 
 
 if __name__ == "__main__":

@@ -78,6 +78,12 @@ def _day(t=None): return time.strftime("%Y-%m-%d", time.gmtime((t or time.time()
 NOW = {".sv": "timestamp"}
 
 
+COSTLY = set("UG KE TZ RW BI SS ET SO DJ ER SD CD CG CM CF TD GA GQ NG GH CI SN ML BF NE GN SL LR TG BJ GM GW MR CV ZM ZW MW MZ AO NA BW LS SZ MG KM MU ZA EG LY TN DZ MA IN PK BD NP LK MM KH LA PH ID VN AF YE HT BO PG".split())
+def data_costly():
+    """where people count megabytes (the phone's list): the only places for a joke about data bundles"""
+    c = _country(); return c == "?" or c in COSTLY
+
+
 def _country():
     """2 letters from the computer's time zone (Linux) or its region (Windows). Never its language: "English (US)" is not America"""
     try:

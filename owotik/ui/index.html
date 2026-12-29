@@ -91,6 +91,11 @@ button.txt { background: transparent; color: var(--muted); font-weight: 500; } b
 .item { cursor: pointer; text-align: center; position: relative; }
 .item canvas { width: 100%; height: 104px; display: block; transition: transform .15s; } .item:hover canvas { transform: translateY(-3px) rotate(var(--rot, 0deg)); }
 .item div { font-size: 12.5px; font-weight: 500; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.item .send, .pl .send { display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer; transition: background .15s, transform .15s; }
+.item .send { position: absolute; top: 72px; right: 4px; width: 32px; height: 32px; background: #000000a6; color: #fff; } .item .send:hover, .item .send:focus-visible { background: var(--red); transform: scale(1.12); }
+.pl .send { flex: 0 0 auto; width: 32px; height: 32px; margin-left: auto; background: transparent; color: var(--muted); } .pl .send:hover, .pl .send:focus-visible { color: var(--red); }
+.send svg { width: 16px; height: 16px; } #clStage { width: min(207px, 30vh); aspect-ratio: 9/16; margin: 14px auto 0; border-radius: 16px; overflow: hidden; background: #2A2624; } #clStage.wide { width: min(400px, 100%); max-height: 46vh; } #clStage canvas, #clStage video { width: 100%; height: 100%; display: block; object-fit: contain; }
+kbd { font: 700 13px Grotesk; padding: 2px 8px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 7px; white-space: nowrap; }
 .item .badge { position: absolute; top: 4px; right: 4px; background: var(--red); color: var(--onink); font-size: 12px; font-weight: 700; border-radius: 10px; padding: 2px 8px; margin: 0; }
 #empty { font-size: 23px; color: var(--muted); }
 /* DJ OWO lives on a see-through layer over the whole window */
@@ -102,7 +107,7 @@ html.owo-near, html.owo-near * { cursor: grab !important; } html.owo-held, html.
 .sheet { background: var(--card); border-radius: 26px; padding: 26px; width: min(460px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; box-shadow: 0 24px 70px #0005; text-align: center; }
 .sheet.wide { width: min(620px, 100%); }
 .sheet h2 { margin: 0; font: 600 30px Caveat, cursive; color: var(--red); }
-.sheet h3 { margin: 4px 0 0; font-size: 19px; }
+.sheet h3 { margin: 4px 0 0; font-size: 19px; } .sheet h3.clamp { font-size: 16px; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .sheet p { margin: 10px 0 0; line-height: 1.45; }
 .sheet .m { color: var(--muted); font-size: 14px; }
 .sheet .btns { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
@@ -201,7 +206,7 @@ html.owo-near, html.owo-near * { cursor: grab !important; } html.owo-held, html.
 
     <div class="card big" id="prog" data-ledge><canvas id="gArt"></canvas><h2 id="gTitle"></h2><div class="bar"><i id="gFill"></i></div>
       <div id="gInfo"></div><div class="hand" id="gFun"></div><div id="gSlow" style="display:none;color:var(--muted);font-size:12.5px;margin-top:4px">slow network: that's your connection (or the site), not TIK</div>
-      <div id="gBtns"><button id="btnOpen">Open</button><button class="out" id="btnShow">Show in folder</button></div>
+      <div id="gBtns"><button id="btnOpen">Open</button><button class="out" id="btnSend">Share</button><button class="out" id="btnShow">Show in folder</button></div>
       <button class="txt" id="btnStop" style="margin-top:8px">Cancel</button></div>
     <div id="status"></div>
   </div>
@@ -219,6 +224,7 @@ html.owo-near, html.owo-near * { cursor: grab !important; } html.owo-held, html.
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="groove.js"></script>
+<script src="qr.js"></script>
 <script>
 // ============================================================ basics
 const $ = q => document.querySelector(q);
@@ -229,9 +235,13 @@ const fmtTime = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Ma
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const rnd = Math.random;
 const findLink = s => { const m = /https?:\/\/\S+/.exec(s || ''); return m ? m[0].replace(/[.,)"']+$/, '') : null; };
+const ours = u => /starscientist7\.github\.io\/owo/i.test(u || '');          // OWO's own page is never something to download
+const OURS = "That's OWO's own link. Copy one from a video or a song.";
+const PLANE = '<svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M-9 -1 L8 -8 L1 9 L-2 2 Z M-2 2 L8 -8"/></svg>';
+const boxOpen = () => $('#sheet').classList.contains('on') || !!LOOK || !!tourEnd;      // one box at a time: anything that opens by itself waits
 let toastT;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 4500); }
-window.onerror = (m, s, l, c, err) => { try { api().crash_js(String(m), `${l}:${c}`, err && err.stack || ''); } catch (e) {} };
+window.ERR = []; window.onerror = (m, s, l, c, err) => { ERR.push(m + " " + l); try { api().crash_js(String(m), `${l}:${c}`, err && err.stack || ''); } catch (e) {} };
 let PERK = false, SOUND = true, THEME = 'system';
 const MOVING = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -377,11 +387,14 @@ class Art {
 // ============================================================ DJ OWO (Owo.kt). On a computer the whole window is his stage:
 // he walks along the tops of the cards and the window's bottom edge, hops between them, and can be picked up and dropped anywhere.
 // D = the preview's dance floor { cv, song, calm }: OWO dances beside the record there; calm = over a video he only sways, in a corner. Without it: DJ OWO on the whole window
-function makeOwo(D) {
-  const cv = D ? D.cv : $('#stage'), c = cv.getContext('2d'), calm = !!(D && D.calm), S = calm ? 1.3 : D ? 1.5 : 1.25, d = v => v * S, body = d(13), ROOM = D ? 2.15 : 1.5;   // a dancer needs space for his arms
-  let W = D ? cv.clientWidth : innerWidth, H = D ? cv.clientHeight : innerHeight;
+// film = { S, W, H, floors }: never on the page; film(dt) draws the next moment for a clip
+const moves = () => MOVING; let filming = false;
+function makeOwo(D, MOVING = !!(D && D.film) || moves()) {
+  const film = D && D.film, cv = D ? D.cv : $('#stage'), c = cv.getContext('2d'), calm = !!(D && D.calm), S = film ? film.S : calm ? 1.3 : D ? 1.5 : 1.25, d = v => v * S, body = d(13), ROOM = D ? 2.15 : 1.5;   // a dancer needs space for his arms
+  let W = film ? film.W : D ? cv.clientWidth : innerWidth, H = film ? film.H : D ? cv.clientHeight : innerHeight;
   // where he may stand: beside the name, beside the tagline/pill, the top of each card, the window's bottom edge
   function floors() {
+    if (film) return film.floors;
     if (D) { const side = calm ? body * ROOM * 2 + 4 : (W - H) / 2, b = H - d(calm ? 3 : 8); return side > 0 ? [{ id: 'l', l: 0, r: side, b }, { id: 'r', l: W - side, r: W, b }] : []; }   // either side of the record
     const out = [], R = e => e.getBoundingClientRect(), vis = e => e && e.offsetParent !== null;
     const t = R($('#name')), sh = R($('#share')), row = R($('#topRow')), tg = R($('#tagline')), n = R($('#net'));
@@ -422,6 +435,7 @@ function makeOwo(D) {
     FL = floors(); const f = FL[0]; if (!f) return;
     onStage = true; floor = f.id; gy = f.b; face = -1; sayHeld();
     if (!MOVING) { x = (lo() + hi()) / 2; target = x; return; }
+    if (film) { x = target = Math.max(lo(), Math.min(hi(), (lo() + hi()) / 2)); return; }
     if (D) { face = 1; x = -body * .9; target = lo() + (hi() - lo()) * .7; return; }
     const h = hideOf(); x = h.left + h.width / 2; target = lo() + (hi() - lo()) * (.5 + rnd() * .4);
   }
@@ -437,7 +451,7 @@ function makeOwo(D) {
   // ---- pointer: only OWO himself can be grabbed; everything else clicks through
   const at = e => { if (!D) return [e.clientX, e.clientY]; const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   const covered = () => !D && !!document.querySelector('.modal.on');
-  const stop = new AbortController(), on = (t, f) => addEventListener(t, f, { capture: true, signal: stop.signal });
+  const stop = new AbortController(), on = (t, f) => film || addEventListener(t, f, { capture: true, signal: stop.signal });
   const near = (ex, ey) => MOVING && onStage && hopT < 0 && fallT < 0 && Math.abs(ex - x) < body * 1.9 && Math.abs(ey - (gy - body * 1.3)) < body * 1.9;
   on('pointerdown', e => { const [ex, ey] = at(e); if (e.button !== 0 || covered() || !near(ex, ey)) return;
     pressed = true; downX = ex; downY = ey; e.preventDefault(); e.stopPropagation(); });
@@ -480,7 +494,7 @@ function makeOwo(D) {
   }
   function listen(dt) {                                                                   // his steps follow the song's beat; how he moves follows how it feels
     const on = !!(D.song && D.song(ear)); lost = on && ear.sure > .35 ? 0 : lost + dt; moodFor += dt;
-    const want = calm || lost > 4 ? 0 : lost > 0 ? mood : ear.mood > (mood === 2 ? .54 : .66) ? 2 : ear.mood > (mood >= 1 ? .32 : .42) ? 1 : 0;   // no clear beat: sway rather than guess
+    const want = calm && !film || lost > 4 ? 0 : lost > 0 ? mood : ear.mood > (mood === 2 ? .54 : .66) ? 2 : ear.mood > (mood >= 1 ? .32 : .42) ? 1 : 0;   // no clear beat: sway rather than guess
     if (want !== mood && moodFor > 4) { mood = want; moodFor = 0; }
     pep += Math.max(-dt * 1.3, Math.min(dt * 1.3, mood - pep)); thump = Math.max(thump - dt * 6, on ? ear.hit * ear.mood : 0);
     const bpm = on && ear.bpm > 0 ? ear.bpm : 60;
@@ -552,9 +566,10 @@ function makeOwo(D) {
     c.lineCap = 'round'; c.lineWidth = d(3.4); c.strokeStyle = cream(); c.beginPath(); c.moveTo(sx, sy); c.lineTo(ex, ey); c.stroke();
     c.fillStyle = cream(); c.beginPath(); c.arc(ex, ey, d(2.8), 0, 7); c.fill(); if (!P.dark) { c.lineWidth = d(1); c.strokeStyle = 'rgba(0,0,0,.22)'; c.stroke(); } }
   function draw() {
-    const dpr = devicePixelRatio || 1;
-    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const dpr = film ? 1 : devicePixelRatio || 1;
+    if (film) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(1, 0, 0, 1, -film.ox, -film.oy); }
+    else { if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); }
     if (!onStage || gy < 0) return;
     c.save();
     if (!D && !dragging && fallT < 0 && hopT < 0) { const h = hideOf(); c.beginPath(); c.rect(0, 0, W, H); c.arc(h.left + h.width / 2, h.top + h.height / 2, h.width / 2 + d(1.5), 0, 7, true); c.clip('evenodd'); }
@@ -677,9 +692,12 @@ function makeOwo(D) {
     c.fillStyle = P.ink; c.textAlign = 'left'; c.textBaseline = 'top'; lines.forEach((l, i) => c.fillText(l, bx + padX, by + padY + i * lh)); c.textBaseline = 'alphabetic';
     c.restore();
   }
+  if (film) return { enter, party: setParty, feels: () => mood, spot: () => hopT >= 0 ? hx0 + (hx1 - hx0) * hopT : x,
+    film(dt, aim) { FL = floors(); if (dt) step(dt); if (aim) aim(this.spot()); nightly(draw); } };
   let last = 0, flTick = 0;
   function frame(t) {
     const dt = last ? Math.min(.05, (t - last) / 1000) : 0; last = t;
+    if (filming && !D) return requestAnimationFrame(frame);      // a clip is being made: the stage waits, the computer has enough to do
     if (D && !cv.isConnected) { stop.abort(); document.documentElement.classList.remove('owo-near', 'owo-held'); return; }   // the preview closed
     W = D ? cv.clientWidth : innerWidth; H = D ? cv.clientHeight : innerHeight;
     try {
@@ -732,7 +750,7 @@ async function check(k, height, lowering = false) {
   recheck = lowering; if (k !== 'video') used(k); if (lowering) used('lower');
   const typed = link.value.trim();
   if (!lowering && !findLink(typed) && typed.length >= 2) return searchSheet(typed, k);   // SONG SEARCH: words, not a link; the results start on the tile that was clicked
-  const u = findLink(typed); if (!u) return say('Paste a link first.');
+  const u = findLink(typed); if (!u) return say('Paste a link first.'); if (ours(u)) return say(OURS);
   if (k !== 'picture' && !lowering && u !== plChecked && await api().is_playlist(u)) return checkPlaylist(k, height, u);
   setKind(k); h = height; url = u; title = ''; key = ''; previewThumb = ''; goAction = null; gotH = gotBytes = gotSecs = 0; $('#btnPart').style.display = 'none';
   $('#preview').classList.add('on'); $('#preview').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -835,13 +853,13 @@ async function endProgress(j) {
   gArt.set({ spinning: false, progress: -2, url: '' });
   if (j.state === 'done') {
     $('#gFill').style.width = '100%'; $('#gInfo').textContent = `Saved to ${j.where} ✓`; $('#gTitle').textContent = j.title;
-    $('#gBtns').classList.add('on'); $('#btnOpen').onclick = () => api().open_file(j.file); $('#btnShow').onclick = () => api().show_file(j.file);
+    $('#gBtns').classList.add('on'); $('#btnOpen').onclick = () => api().open_file(j.file); $('#btnShow').onclick = () => api().show_file(j.file); $('#btnSend').onclick = () => sendSheet({ path: j.file, title: j.title, kind: j.kind });
     sound(j.kind === 'picture' ? 'shutter' : 'saved'); owo.react('saved');
     const lb = await api().lab(); const n = lb.video.n + lb.audio.n + lb.picture.n;
     owoSay(n > 0 && n % 5 === 0 ? L.milestone(n, j.title) : L.saved(j.kind, j.title), true);
     say(`Saved ✓  ${j.msg}`);
-    setTimeout(async () => { if ($('#sheet').classList.contains('on') || $('#dot').classList.contains('live')) return;
-      const b = await api().brag_due(); if (b) return bragSheet(b); if (await api().tip_due()) tipSheet(); }, 4000);
+    setTimeout(async () => { const busy = () => boxOpen() || $('#dot').classList.contains('live'); if (busy()) return;
+      const b = await api().brag_due(); if (b) return busy() || bragSheet(b); const g = await api().data_due(); if (g) return busy() || dataSheet(g); if (await api().tip_due() && !busy()) tipSheet(); }, 4000);
     setTimeout(async () => { const s = await refreshShelf(); const it = s.find(x => x.path === j.file);
       const pic = it && (j.kind === 'picture' || !gArt.img) && await shelfPic(it); if (pic) { gArt.setImg(pic); if (j.kind === 'picture') gArt.developIn(); } }, 1200);
   } else {
@@ -910,6 +928,7 @@ function fillBlock(b) {
     if (r.kind === 'picture') { a.caption = r.queued ? 'waiting…' : shortDate(r.date); const rot = [-3, 2, -1.5, 3][(r.title || '').length % 4]; cvs.style.transform = `rotate(${rot}deg)`; it.style.setProperty('--rot', rot + 'deg'); }
     if (r.group && r.count > 1) it.insertAdjacentHTML('beforeend', `<div class="badge">▤ ${r.count}</div>`);
     if (r.kind !== 'picture' || r.queued || r.group || shelfAz) it.insertAdjacentHTML('beforeend', `<div style="color:${r.queued ? 'var(--muted)' : 'inherit'}">${esc(r.queued ? 'Waiting for Wi-Fi' : r.group && r.count > 1 ? r.group : r.title)}</div>`);
+    if (r.path && !(r.group && r.count > 1)) { const b = document.createElement('button'); b.className = 'send'; b.innerHTML = PLANE; b.title = 'Share'; b.setAttribute('aria-label', 'Share ' + r.title); b.onclick = e => { e.stopPropagation(); sendSheet(r); }; it.appendChild(b); }
     it.title = r.queued ? r.url : r.title;
     it.onclick = () => r.queued ? say('Waiting for free Wi-Fi: it downloads by itself.') : r.group && r.count > 1 ? stackSheet(r.group) : api().open_file(r.path).then(ok => ok || say("Couldn't open it. Maybe it was deleted."));
     b.el.appendChild(it); return a;
@@ -958,20 +977,23 @@ function drawLab(l) {
     box.innerHTML = `<div class="card" id="labCard"><div class="hand" style="font-size:24px">your lab</div><div class="cols">${col(l.video.n, 'VIDEOS', 'var(--red)', l.video.bytes)}${col(l.audio.n, 'SONGS', 'var(--gold)', l.audio.bytes)}${col(l.picture.n, 'PICS', 'var(--blue)', l.picture.bytes)}</div>
       <div class="hand" style="font-size:22px;margin-top:8px;text-align:center;color:${labVibe(l)[1]}">${labVibe(l)[0]}</div>
       <div class="tot">${all.toLocaleString()} saved · ${fmtSize(l.video.bytes + l.audio.bytes + l.picture.bytes)} on this computer</div>
-      ${l.waited && l.waited.n ? `<div class="tot" style="color:var(--green);margin-top:4px">${fmtSize(l.waited.bytes)} waited for free Wi-Fi: kept off your hotspot data ✓</div>` : ''}</div>`; }
+      ${l.waited && l.waited.n ? `<div class="tot" style="color:var(--green);margin-top:4px">${fmtSize(l.waited.bytes)} waited for free Wi-Fi: kept off your hotspot data ✓</div>` : ''}<button class="txt" id="labYear" style="display:none;margin:6px auto 0;color:var(--red)"></button></div>`;
+    api().year().then(y => { const b = $('#labYear'); if (!b || y.all < y.least) return; b.textContent = `Show off my ${y.year} ›`; b.style.display = 'block'; b.onclick = e => { e.stopPropagation(); used('year'); yearSheet(y, true); }; }).catch(() => {}); }
   box.firstElementChild.onclick = () => { used('lab'); labOpen = !labOpen; drawLab(l); };
 }
 async function stackSheet(group) {
   const rows = await api().stack(group);
   sheet(`<div class="hand m" style="font-size:20px">from the playlist</div><h3>${esc(group)}</h3><div class="pl" id="stk"></div><div class="btns"><button class="txt" data-close>Close</button></div>`);
   const b = $('#stk'); if (!rows.length) b.innerHTML = '<p class="m">Nothing left: the files were deleted.</p>';
-  rows.forEach(r => { const e = document.createElement('label'); e.textContent = '▶  ' + r.title; e.onclick = () => api().open_file(r.path); b.appendChild(e); });
+  rows.forEach(r => { const e = document.createElement('label'); e.textContent = '▶  ' + r.title; e.onclick = () => api().open_file(r.path);
+    const s = document.createElement('button'); s.className = 'send'; s.innerHTML = PLANE; s.title = 'Share'; s.setAttribute('aria-label', 'Share ' + r.title); s.onclick = x => { x.preventDefault(); x.stopPropagation(); sendSheet(r, () => stackSheet(group)); }; e.appendChild(s); b.appendChild(e); });
 }
 
 // ============================================================ sheets
-function sheet(html, wide) { const m = $('#sheet'), b = $('#sheetBox'); b.className = 'sheet' + (wide ? ' wide' : ''); b.innerHTML = html; m.classList.add('on');
+let onShut = null;                                                         // runs once when the box that set it is closed
+function sheet(html, wide) { onShut = null; const m = $('#sheet'), b = $('#sheetBox'); b.className = 'sheet' + (wide ? ' wide' : ''); b.innerHTML = html; m.classList.add('on');
   b.querySelectorAll('[data-close]').forEach(x => x.onclick = closeSheet); b.scrollTop = 0; }
-function closeSheet() { $('#sheet').classList.remove('on'); }
+function closeSheet() { $('#sheet').classList.remove('on'); const f = onShut; onShut = null; if (f) f(); }
 $('#sheet').addEventListener('mousedown', e => { if (e.target.id === 'sheet') closeSheet(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !tourEnd) { if (LOOK) LOOK.close(); else closeSheet(); } });
 function ask(t, msg, yes, no, onYes, onNo) {
@@ -1311,16 +1333,18 @@ $('#about').onclick = about;
 // ------------------------------------------------------------ share + invites + keepsakes
 let INV = { tier: 0, friends: 0 };
 async function inviteTick() {
-  try { INV = await api().invite(); } catch (e) { return; }
+  try { INV = await api().invite(!boxOpen()); } catch (e) { return; }
   const perk = INV.friends >= 20; if (perk !== PERK) { PERK = perk; applyTheme(); }
   if (INV.new) { const k = INV.new === 20 ? ['keepsake_crown.svg', 'Gold Crown unlocked!', `${INV.friends} friends joined OWO TIK because of you. The Gold Crown is yours, plus the gold Studio Pass: gold record, gold film, golden headphones. OWO bows. Slowly. With style.`]
       : ['keepsake_pin.svg', 'Silver Pin unlocked!', `${INV.friends} friends joined OWO TIK because of you! You can now switch OWO's mark off in About (he'd rather you didn't). ${Math.max(1, 20 - INV.friends)} more and it's crown time 👑`];
     const tier = INV.new;
     sheet(`<img class="keep" src="${k[0]}" alt=""><h2>${k[1]}</h2><p>${esc(k[2])}</p><div class="btns"><button class="red" id="kShow">Show it off</button><button class="txt" data-close>Wear it proudly</button></div>`); sound('saved');
-    $('#kShow').onclick = () => showOff(keepsakeCard(tier), 'OWO-TIK-keepsake', `I earned ${tier >= 20 ? 'the Gold Crown 👑' : 'the Silver Pin 🥈'} in OWO TIK: ${Math.max(INV.friends, tier)} friends joined with my code. Free, no ads: https://starscientist7.github.io/owo/#tik` + (INV.code ? ` Use my code ${INV.code} when OWO asks.` : '')); return; }
-  if (INV.code !== undefined && !$('#sheet').classList.contains('on')) { try { const f = await api().new_friends(); if (f.new > 0) cheerSheet(f.brought); } catch (e) {} }
+    $('#kShow').onclick = () => showOff(keepsakeCard(tier), 'OWO-TIK-keepsake', `I earned ${tier >= 20 ? 'the Gold Crown 👑' : 'the Silver Pin 🥈'} in OWO TIK: ${Math.max(INV.friends, tier)} friends joined with my code. Free, no ads: ${LINK()}` + (INV.code ? ` Use my code ${INV.code} when OWO asks.` : '')); return; }
+  if (INV.code !== undefined && !boxOpen()) { try { const f = await api().new_friends(); if (f.new > 0) cheerSheet(f.brought); } catch (e) {} }
 }
-function inviteText() { return `OWO TIK saves videos, songs and pictures from YouTube, TikTok, Instagram and more, straight to your computer. Free, no ads:\nhttps://starscientist7.github.io/owo/#tik\nMy invite code: ${INV.code} (type it in OWO TIK, under the paper plane)`; }
+const LINK = () => 'https://starscientist7.github.io/owo/' + (INV.code ? '?i=' + INV.code : '') + '#tik';
+function inviteText() { return `OWO TIK saves videos, songs and pictures from a link in almost any app, in the best quality, and shows the data cost first. Free, no ads:\n${LINK()}` + (INV.code ? `\nMy invite code: ${INV.code} (type it in OWO, under Share)` : ''); }
+const copyInvite = () => { copyText(inviteText()); toast('Invite copied. Paste it to a friend ♥'); };
 function copyText(t) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); }
 async function shareSheet() {
   used('keepsakes');
@@ -1329,13 +1353,147 @@ async function shareSheet() {
     <div class="shelfk"><img src="keepsake_pin.svg" class="${INV.friends >= 5 ? '' : 'off'}"><span class="${INV.friends >= 5 ? '' : 'm'}">Silver Pin</span>&nbsp;&nbsp;<img src="keepsake_crown.svg" class="${INV.friends >= 20 ? '' : 'off'}"><span class="${INV.friends >= 20 ? '' : 'm'}">Gold Crown</span></div>
     <p style="color:var(--red);font-size:14px;margin-top:6px">${esc(INV.line || '')}</p>
     ${INV.can_thank ? `<p><span class="link" id="thankLink">Got a friend's code? Type it here ›</span></p><div id="thankBox" style="display:none"><input type="text" id="thankIn" maxlength="7" placeholder="Friend's code"><p class="m" id="thankMsg"></p><button id="thankBtn" style="margin-top:8px">Thank them</button></div>` : ''}
-    <div class="btns"><button class="red" id="cpInv">Copy my invite</button><button class="txt" data-close>Not now</button></div>`);
-  $('#cpInv').onclick = () => { if (!INV.code) return toast('Your invite code arrives when this computer is online.'); copyText(inviteText()); toast('Invite copied. Paste it to a friend ♥'); };
-  if ($('#thankLink')) { $('#thankLink').onclick = () => { $('#thankBox').style.display = ''; $('#thankIn').focus(); };
+    <div class="btns"><button class="red" id="cpInv">Copy my invite</button><button class="txt" data-close>Not now</button></div>
+    <canvas id="qr" role="img" aria-label="QR code for OWO TIK's download page" style="width:148px;height:148px;border-radius:16px;margin:8px auto 0;display:block"></canvas><p class="m" style="font-size:13.5px;margin-top:5px">Friend next to you? Let them scan this.</p><p style="margin-top:8px"><span class="link" id="stLink">Get OWO's WhatsApp stickers ›</span></p>`);
+  $('#stLink').onclick = stickerSheet; $('#cpInv').onclick = copyInvite; QR.draw($('#qr'), LINK(), 8);
+  if ($('#thankLink')) { $('#thankLink').onclick = () => { api().friend_code().then(c => { if (c && !$('#thankIn').value) $('#thankIn').value = c; }); $('#thankBox').style.display = ''; $('#thankIn').focus(); };
     $('#thankBtn').onclick = async () => { const v = $('#thankIn').value.trim(); if (!v) return; $('#thankMsg').textContent = 'Checking…'; const r = await api().redeem(v);
       if (r == null) { closeSheet(); toast('Thanked ✓ Your friend just got closer to a keepsake'); inviteTick(); } else $('#thankMsg').textContent = r; }; }
 }
+/** a sticker pack can only be added on a phone: this box takes them there */
+function stickerSheet() {
+  sheet(`<h2>OWO's WhatsApp stickers</h2><img src="stickers.webp" alt="OWO laughing, waiting for a reply, eating popcorn and saying good night" style="display:block;width:100%;max-width:416px;margin:14px auto 0">
+    <canvas id="stQr" role="img" aria-label="QR code for OWO TIK's download page" style="width:148px;height:148px;border-radius:16px;margin:14px auto 0;display:block"></canvas>
+    <p style="margin-top:12px">Scan with your Android phone to get OWO TIK.</p><p class="m" style="font-size:13.5px;margin-top:8px">In the phone app, tap Share, then “Add OWO's stickers to WhatsApp”. Already have it? He's waiting there.</p>
+    <div class="btns"><button class="txt" id="stBack">Back</button></div>`);
+  QR.draw($('#stQr'), LINK(), 8); $('#stBack').onclick = shareSheet;
+}
 $('#share').onclick = () => { const s = $('#share'); s.classList.remove('fly'); void s.offsetWidth; s.classList.add('fly'); setTimeout(shareSheet, 380); };
+
+// ------------------------------------------------------------ SHARE A SAVE (the phone's Share button): the file goes on the clipboard, Ctrl+V puts it in a chat
+let sentLeft = false;                                                     // they went to another window with the file
+async function sendSheet(r, back) {
+  if (r.kind !== 'picture' && await api().clip_ok(r.path, r.kind)) { const v = r.kind !== 'audio';
+    sheet(`<h2>Share this ${v ? 'video' : 'song'}</h2><h3 class="clamp">${esc(r.title)}</h3>
+      <div class="btns"><button class="red" id="ssClip">Make a Status video</button></div><p class="m" style="font-size:13.5px;margin-top:8px">Up to 40 seconds of the best part, with OWO dancing ${v ? 'in the corner' : 'to it'}.</p>
+      <div class="btns"><button id="ssFile">Send the ${v ? 'video' : 'song'}</button><button class="txt" id="ssNo">Not now</button></div>`);
+    onShut = () => back && back(); $('#ssNo').onclick = closeSheet; $('#ssClip').onclick = () => clipSheet(r, back); $('#ssFile').onclick = () => sendFile(r, back); return; }
+  sendFile(r, back);
+}
+async function sendFile(r, back) {
+  const w = r.kind === 'audio' ? 'song' : r.kind === 'picture' ? 'picture' : 'video';
+  const ok = await api().share(r.path); if (!ok) { onShut = null; closeSheet(); return toast("Couldn't share it. Maybe it was deleted."); } used('sendfile');
+  sentSheet(w, r.path, r.title, (await api().words()).caption, () => api().share(r.path), back);
+}
+function sentSheet(w, path, title, words, again, back) {
+  sentLeft = false;
+  sheet(`<h2>Your ${w} is copied ✓</h2>${title ? `<h3 class="clamp">${esc(title)}</h3>` : ''}<p style="margin-top:14px">Open any chat and press <kbd>Ctrl</kbd> + <kbd>V</kbd></p>
+    <p class="m" style="font-size:13.5px;margin-top:16px">Sent it? Here are some words to go with it.</p>
+    <div class="btns"><button id="sdWords">Copy the words</button><button class="txt" id="sdShow">Show the file</button><button class="txt" data-close>Done</button></div>`);
+  onShut = () => { if (sentLeft) tooTick(); else if (back) back(); };
+  $('#sdWords').onclick = async () => { if ($('#sdWords').dataset.file) { if (await again()) { delete $('#sdWords').dataset.file; $('#sdWords').textContent = 'Copy the words'; toast(`Your ${w} is copied again ✓`); } return; }
+    copyText(words); $('#sdWords').dataset.file = 1; $('#sdWords').textContent = `Copy the ${w} again`; toast('Words copied. Paste them under it ♥'); };
+  $('#sdShow').onclick = () => w === 'card' || w === 'clip' ? api().show_card(path) : api().show_file(path);
+}
+/** OWO makes the clip while water fills the picture; closing the box stops everything */
+async function clipSheet(r, back) {
+  used('clip'); let gone = false, id = null, fill = null; const v = r.kind !== 'audio';
+  sheet(`<h2 id="clH">OWO is putting on dancing shoes…</h2><div id="clStage"><canvas id="clFill"></canvas></div><div class="btns" id="clB"><button class="out" data-close>Cancel</button></div>`);
+  onShut = () => { gone = true; filming = false; if (fill) fill.stop(); const e = $('#clStage video'); if (e) { e.pause(); e.removeAttribute('src'); e.load(); } if (id) api().clip_stop(id); if (back) back(); };
+  const stage = $('#clStage'), dead = () => gone || !stage.isConnected;      // closed, or another box took its place
+  fill = waterFill($('#clFill')); shelfPic(r).then(d => { if (d && !dead()) fill.from(d); });
+  let url = null; filming = true; try { url = await makeClip(r, x => { id = x; if (dead()) api().clip_stop(x); }, dead, p => fill.set(p), (w, h) => { stage.style.aspectRatio = w + '/' + h; if (w > h) stage.classList.add('wide'); }); } catch (e) { console.log('clip', e); ERR.push('clip ' + e); }
+  filming = false; if (dead()) { fill.stop(); if (id) api().clip_stop(id); return; }
+  if (!url) { closeSheet(); return toast(v ? "OWO couldn't make a clip from this video. Sending the video itself still works." : "OWO couldn't make a video from this song. Sending the song itself still works."); }
+  fill.stop(); sound('saved'); $('#clH').textContent = 'Ready for your Status 🎧'; const e = document.createElement('video'); e.src = url; e.loop = e.controls = e.autoplay = true; e.setAttribute('playsinline', ''); $('#clStage').replaceChildren(e); e.play().catch(() => {});
+  $('#clB').innerHTML = '<button class="red" id="clY">Share it</button><button class="txt" data-close>Not now</button>'; $('#clB [data-close]').onclick = closeSheet;
+  $('#clY').onclick = async () => { $('#clY').disabled = true; const p = await api().clip_keep(id), ok = p && await api().share_card(p); if (gone) return; const words = (await api().words()).caption;
+    if (!ok) { $('#clY').disabled = false; return p ? (toast('Saved to your Videos. Drag it into a chat from there.'), api().show_card(p)) : toast("Couldn't save the clip. Is the disk full?"); }
+    const b = back; back = null; closeSheet(); sentSheet('clip', p, '', words, () => api().share_card(p), b); };
+}
+/** the whole clip: listen, let OWO dance, film. The address to watch it at, or null */
+async function makeClip(r, named, gone, pct, shape) {
+  const i = await api().clip_start(r.path, r.kind); if (!i) return null; named(i.id); if (gone()) return null; shape(i.w, i.h); pct(.06);
+  const g = new Groove(11025); let warm = false;
+  if (i.pcm) { const raw = atob(i.pcm), n = raw.length >> 1, f = new Float32Array(n); for (let k = 0; k < n; k++) { const x = raw.charCodeAt(2 * k) | raw.charCodeAt(2 * k + 1) << 8; f[k] = (x > 32767 ? x - 65536 : x) / 32768; }
+    for (let k = 0; k < n; k += 55125) { const c = f.subarray(k, k + 55125); g.hear(c, c, i.pcm_at + k / 11025); await 0; } warm = true; }
+  await cardFonts(); const cv = blank(i.cw, i.ch), song = i.kind === 'audio', px = cv.getContext('2d', { willReadFrequently: true }); let t = i.at, film;      // pixels stay near at hand
+  if (song) { film = { S: 6, W: 720, H: 936, ox: 300, oy: 380, floors: [{ id: 'r', l: 385, r: 675, b: 905 }] };
+    const pics = await songCard(r.title, i.who, i.cover); for (const k in pics) if (!await api().clip_put(i.id, k, pics[k].toDataURL('image/png'))) return null; }
+  else { const side = Math.min(i.body * 5, i.w / 2); film = { S: i.body / 13, W: i.w, H: i.ch, ox: 0, oy: 0, floors: [{ id: 'r', l: i.w - side, r: i.w, b: i.floor }, { id: 'l', l: 0, r: side, b: i.floor }] }; }
+  const o = makeOwo({ cv, film, calm: !song, song: e => warm && g.at(t, e) }); o.enter(); o.party(true);
+  const aim = song ? null : x => film.ox = Math.max(0, Math.min(i.w - i.cw, Math.floor(x - i.cw / 2)));
+  let send = Promise.resolve(true), air = performance.now(); const one = i.cw * i.ch * 4, many = Math.max(1, Math.min(12, Math.floor(8e6 / one)));
+  for (let f = 0; f < i.n;) { const k = Math.min(many, i.n - f), all = new Uint8Array(k * one), at = [], first = f;
+    for (let q = 0; q < k; q++, f++) { t = i.at + f / i.fps; o.film(f ? 1 / i.fps : 0, aim); all.set(px.getImageData(0, 0, i.cw, i.ch).data, q * one); at.push(film.ox); if (performance.now() - air > 90) { await breath(); air = performance.now(); } if (gone()) return null; }
+    if (!await send) return null; send = fetch(`${i.to}?at=${first}${song ? '' : '&x=' + at}`, { method: 'POST', body: all }).then(r => r.ok, () => false); pct(.06 + .44 * f / i.n); }
+  if (!await send || gone()) return null;
+  let on = true; const watch = setInterval(async () => { const p = await api().clip_pct(i.id); if (on && !gone()) pct(p); }, 300);
+  try { return await api().clip_film(i.id); } finally { on = false; clearInterval(watch); }
+}
+/** lets the page live between two pictures, also when the window is behind another one (timers sleep there, messages don't) */
+const breath = () => new Promise(ok => { const m = new MessageChannel(); m.port1.onmessage = () => { m.port1.close(); ok(); }; m.port2.postMessage(0); });
+const picOf = src => new Promise(ok => { if (!src) return ok(null); const i = new Image(); i.onload = () => ok(i.width ? i : null); i.onerror = () => ok(null); i.src = src; });
+const blank = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+/** a song's card, the parts that stand still: the cover blown up and dimmed, the record, the words; and the ones that move: its label, the line that fills up */
+async function songCard(title, who, cover) {
+  const W = 720, H = 1280, RX = 360, RY = 430, R = 270, back = blank(W, H), x = back.getContext('2d'), img = await picOf(cover), s = img ? Math.min(img.width, img.height) : 0;
+  const lines = (t, size, most) => { x.font = `700 ${size}px Grotesk`; const out = []; let l = '';
+    for (const w of [...t.split(/\s+/)].flatMap(w => x.measureText(w).width > W - 120 ? [...w].reduce((a, ch) => { const q = a[a.length - 1] + ch; if (x.measureText(q).width > W - 120) a.push(ch); else a[a.length - 1] = q; return a; }, ['']) : [w])) { const q = l ? l + ' ' + w : w; if (x.measureText(q).width > W - 120 && l) { out.push(l); l = w; } else l = q; } if (l) out.push(l);
+    if (out.length > most) { let e = out[most - 1]; while (x.measureText(e + '…').width > W - 120) e = [...e].slice(0, -1).join(''); out.length = most; out[most - 1] = e.trimEnd() + '…'; } return out; };
+  x.fillStyle = '#1B1412'; x.fillRect(0, 0, W, H);
+  if (img) { let c = img, sx = (img.width - s) / 2, sy = (img.height - s) / 2, q = s; for (const n of [96, 24, 9, 24, 96, 320]) { const b = blank(n, n), y = b.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, sx, sy, q, q, 0, 0, n, n); c = b; sx = sy = 0; q = n; }      // small steps: soft colours, no squares
+    x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, q, q, (W - H) / 2, 0, H, H); }
+  else { const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#FF5A3C'); g.addColorStop(1, '#5B1F6B'); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+  { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.45, 'rgba(0,0,0,.35)'); g.addColorStop(.8, 'rgba(0,0,0,.85)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+  const name = (title || '').trim() || 'A song worth keeping', by = who && !name.toLowerCase().includes(who.toLowerCase()) ? who : ''; let z = 46, ls = lines(name, z, 2); const tight = ls.length > 1 && by; if (tight) ls = lines(name, z = 38, 2);      // two lines and an artist: all of it stays above the progress line
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'top'; x.font = `700 ${z}px Grotesk`; ls.forEach((l, k) => x.fillText(l, W / 2, 944 + k * z * 1.14));
+  if (by) { const y = 944 + ls.length * z * 1.14 + (tight ? 2 : 8); let b = by; x.font = `500 ${tight ? 26 : 30}px Grotesk`; while (x.measureText(b).width > W - 120) b = [...b.replace(/…$/, '')].slice(0, -1).join('') + '…'; x.fillStyle = 'rgba(255,255,255,.8)'; x.fillText(b, W / 2, y); }
+  put(x, 'Saved with OWO TIK', W / 2, 1122, HAND, 38, CARD.gold, 600); put(x, 'free  ·  starscientist7.github.io/owo', W / 2, 1170, MID, 22, 'rgba(255,255,255,.7)', 600);
+  const ring = (r, col, w) => { x.beginPath(); x.arc(RX, RY, r, 0, 7); if (w) { x.lineWidth = w; x.strokeStyle = col; x.stroke(); } else { x.fillStyle = col; x.fill(); } };
+  x.fillStyle = 'rgba(0,0,0,.4)'; x.beginPath(); x.arc(RX, RY + 14, R + 6, 0, 7); x.fill(); ring(R, '#0D0D0D'); for (let r = R * .56; r < R * .97; r += 7) ring(r, 'rgba(255,255,255,.12)', 1.5);
+  for (const a of [36, 216]) for (let k = -18; k < 18; k++) { x.beginPath(); x.arc(RX, RY, R * .765, (a + k * 2) * Math.PI / 180, (a + k * 2 + 2.05) * Math.PI / 180); x.lineWidth = R * .42; x.lineCap = 'butt'; x.strokeStyle = `rgba(255,255,255,${.2 * (1 - Math.abs(k + .5) / 18)})`; x.stroke(); }      // the shine comes from a lamp that doesn't move
+  x.lineCap = 'round'; x.lineWidth = 9; x.strokeStyle = '#E9E6DF'; x.beginPath(); x.moveTo(650, 128); x.lineTo(640, 330); x.lineTo(556, 470); x.stroke(); x.fillStyle = '#E9E6DF'; x.beginPath(); x.arc(650, 128, 26, 0, 7); x.fill(); x.fillStyle = '#2B2B2B'; x.beginPath(); x.arc(650, 128, 11, 0, 7); x.fill();
+  x.save(); x.translate(556, 470); x.rotate(31 * Math.PI / 180); x.fillStyle = CARD.red; rrect(x, -14, -14, 28, 44, 6); x.fill(); x.restore();
+  x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(60, 1096, 600, 6);
+  const L = Math.round(R * .52) * 2, label = blank(L, L), y = label.getContext('2d'), m = L / 2; y.beginPath(); y.arc(m, m, m - 1, 0, 7); y.save(); y.clip();
+  if (img) { y.imageSmoothingQuality = 'high'; y.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, L, L); } else { y.fillStyle = CARD.red; y.fillRect(0, 0, L, L); y.fillStyle = '#fff'; y.font = '700 40px Grotesk'; y.textAlign = 'center'; y.fillText('OWO TIK', m, m * .6); } y.restore();
+  y.fillStyle = '#0D0D0D'; y.beginPath(); y.arc(m, m, 13, 0, 7); y.fill(); y.fillStyle = '#F2F0EB'; y.beginPath(); y.arc(m, m, 6, 0, 7); y.fill();
+  const bar = blank(600, 6), b = bar.getContext('2d'); b.fillStyle = CARD.red; b.fillRect(0, 0, 600, 6); const edge = blank(60, 18); edge.getContext('2d').drawImage(back, 0, -1090);
+  return { back, label, bar, edge };
+}
+/** a cup of water filling up, tinted with the picture's own colours; the part still dry is asleep */
+function waterFill(cv) {
+  let to = 0, now = 0, t0 = 0, last = 0, on = true, pic = null, dry = null, tints = ['#FFB648', '#FF5A3C', '#C2316B']; const x = cv.getContext('2d');
+  const surface = (w, h, y, a, s, shift, shut) => { x.beginPath(); for (let i = 0; i <= 48; i++) { const q = 6.2832 * i / 48, v = y + a * (.7 * Math.sin(q * 1.3 + s * 2.6 + shift) + .3 * Math.sin(q * 2.7 - s * 3.7 + shift)); x.lineTo(w * i / 48, v); } if (shut) { x.lineTo(w, h); x.lineTo(0, h); x.closePath(); } };
+  const cover = (img, w, h) => { const k = Math.max(w / img.width, h / img.height), pw = w / k, ph = h / k; x.drawImage(img, (img.width - pw) / 2, (img.height - ph) / 2, pw, ph, 0, 0, w, h); };
+  const frame = t => { if (!on || !cv.isConnected) return; const w = cv.clientWidth, h = cv.clientHeight, D = devicePixelRatio || 1; requestAnimationFrame(frame); if (!w || !h) return; if (!t0) t0 = last = t; if (t - last < 40) return; const dt = Math.min(.1, (t - last) / 1000), s = MOVING ? (t - t0) / 1000 : 0; last = t;
+    now += (to - now) * Math.min(1, dt * 4); if (to - now < .002) now = to; if (cv.width !== Math.round(w * D) || cv.height !== Math.round(h * D)) { cv.width = Math.round(w * D); cv.height = Math.round(h * D); }
+    x.setTransform(D, 0, 0, D, 0, 0); x.fillStyle = '#2A2624'; x.fillRect(0, 0, w, h); if (dry) cover(dry, w, h);
+    const y = h * (1 - now), a = 7 * Math.min(1, (1 - now) * 8) * Math.min(1, now * 20), g = x.createLinearGradient(0, 0, 0, h); tints.forEach((q, i) => g.addColorStop(i / 2, q));
+    x.fillStyle = g; x.globalAlpha = .43; surface(w, h, y - a * .5, a, s * .8, 2, true); x.fill(); x.globalAlpha = 1;
+    x.save(); surface(w, h, y, a, s, 0, true); x.clip(); if (pic) { cover(pic, w, h); x.globalAlpha = .24; } x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = '#fff';
+    if (MOVING) for (let i = 0; i < 9; i++) { const life = (s * (.16 + i % 3 * .05) + i * .37) % 1; x.globalAlpha = .35 * (1 - life); x.beginPath(); x.arc(w * ((i * .618 + .13) % 1) + 5 * Math.sin(s * 2 + i), h - (h - y) * life, 1.6 + i % 4 * .9, 0, 7); x.fill(); } x.restore();
+    if (now > .005 && now < .995) { surface(w, h, y, a, s, 0, false); x.lineWidth = 2; x.strokeStyle = 'rgba(255,255,255,.67)'; x.stroke(); }
+    x.save(); x.font = '700 36px Grotesk'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 6; x.fillText(Math.floor(to * 100) + '%', w / 2, h / 2); x.restore(); };
+  requestAnimationFrame(frame);
+  return { set(v) { to = Math.max(to, Math.min(1, v)); }, stop() { on = false; }, at: () => to,
+    async from(src) { const i = await picOf(src); if (!i) return; const b = blank(24, 24), y = b.getContext('2d'); y.drawImage(i, 0, 0, 24, 24); const d = y.getImageData(0, 0, 24, 24).data; let life = 0;
+      const got = [0, 1, 2].map(k => { let r = 0, g = 0, l = 0, all = 0; for (let p = k * 768; p < k * 768 + 768; p += 4) { const mx = Math.max(d[p], d[p + 1], d[p + 2]), mn = Math.min(d[p], d[p + 1], d[p + 2]), sat = mx ? (mx - mn) / mx : 0, m = .02 + sat * sat * mx / 255; r += d[p] * m; g += d[p + 1] * m; l += d[p + 2] * m; all += m; life += sat * mx / 255 / 576; }
+        r /= all; g /= all; l /= all; const mx = Math.max(r, g, l) || 1, k2 = Math.max(.7, Math.min(.95, mx / 255)) * 255 / mx, mid = c => { const s0 = (mx - Math.min(r, g, l)) / mx || .01, s1 = Math.max(.45, Math.min(.9, s0 * 1.4)); return Math.round((mx - (mx - c) * s1 / s0) * k2); }; return `rgb(${mid(r)},${mid(g)},${mid(l)})`; });
+      if (life > .07) tints = got;
+      const q = blank(i.width, i.height), z = q.getContext('2d'); z.drawImage(i, 0, 0); const px = z.getImageData(0, 0, q.width, q.height), v = px.data; for (let p = 0; p < v.length; p += 4) { const gr = .213 * v[p] + .715 * v[p + 1] + .072 * v[p + 2]; for (let k = 0; k < 3; k++) v[p + k] = (gr + (v[p + k] - gr) * .15) * .42; } z.putImageData(px, 0, 0); dry = q; pic = i; } };
+}
+addEventListener('blur', () => { sentLeft = true; });
+addEventListener('focus', () => setTimeout(() => { if (sentLeft && !boxOpen()) tooTick(); }, 700));
+/** back from sending a file: would they like TIK as well? Rare on purpose (spread.py) */
+async function tooTick() {
+  sentLeft = false; if (boxOpen() || !await api().ask_too() || boxOpen()) return;
+  api().asked_too(); await inviteTick(); if (boxOpen()) return;
+  sheet(`<h2>They don't have TIK? Send it too</h2><p>Then they can save their own and stop asking you. It runs on phones and computers.</p><div class="btns"><button class="red" id="tooY">Copy my invite</button><button class="txt" id="tooN">They have it</button></div>`);
+  let said = false; const tell = y => { if (!said) { said = true; api().said_too(y); } };
+  onShut = () => tell(false); $('#tooY').onclick = () => { tell(true); copyInvite(); closeSheet(); }; $('#tooN').onclick = closeSheet;
+}
 
 // ------------------------------------------------------------ letters to STAR, and STAR's replies
 function writeLetter() {
@@ -1356,12 +1514,12 @@ async function upTick() {
   try { UP = await api().update(); } catch (e) { return; }
   const r = UP.release; $('#upStrip').classList.toggle('on', !!r); if (!r) return;
   $('#upStripT').textContent = `✦ OWO TIK ${r.version} is ${UP.ready ? 'ready to install' : 'here'}`;
-  if (UP.box && upShown !== r.version && !$('#dot').classList.contains('live') && !$('#sheet').classList.contains('on')) { upShown = r.version; upOpen(); }
+  if (UP.box && upShown !== r.version && !$('#dot').classList.contains('live') && !boxOpen()) { upShown = r.version; upOpen(); }
   if ($('#upStatus')) { $('#upStatus').textContent = UP.status || ''; $('#upGo').disabled = !!UP.busy; }
 }
 function upOpen() { const r = UP.release; if (!r) return;
   sheet(`<h2>A fresh OWO TIK ${esc(r.version)} is here 🎧</h2><p class="m">${UP.ready ? 'Already downloaded · installs in seconds' : fmtSize(r.size || 0) + ' to download' + (UP.metered ? ' · you look to be on a hotspot, so it downloads only when you say' : '')}</p>
-    <div id="upN">${esc(r.notes || '')}</div><p id="upStatus"></p><div class="btns"><button class="red" id="upGo">Install now</button><button class="txt" id="upLater">Later</button></div>`);
+    <div id="upN">${esc(r.notes || '').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</div><p id="upStatus"></p><div class="btns"><button class="red" id="upGo">Install now</button><button class="txt" id="upLater">Later</button></div>`);
   $('#upGo').onclick = () => { api().update_install(); $('#upStatus').textContent = 'Starting…'; const t = setInterval(async () => { await upTick(); if (!UP.busy && UP.status && !UP.status.startsWith('Done')) clearInterval(t); }, 700); };
   $('#upLater').onclick = () => { api().update_later(); closeSheet(); }; }
 async function upCheck() { if (upChecking) return; upChecking = true; toast('Checking for updates…'); await api().update_check();
@@ -1475,12 +1633,15 @@ function tipCard(t) {
 }
 async function welcomeOrTip() {
   try { TOUR = await api().tour() || {}; } catch (e) { return; }
-  if ($('#sheet').classList.contains('on')) return;
+  try { await api().clip(); } catch (e) {}                                 // a friend's invite link may be waiting there
+  if (boxOpen()) return;
   if (!TOUR.welcomed) { api().whats_new(); return welcome(); }
   const wn = await api().whats_new(); if (wn.length) return whatsNewSheet(wn, await api().version());
-  if (await api().ask_invite()) return inviteAskSheet();
-  const b = await api().brag_due(); if (b) return bragSheet(b);
-  if (await api().tip_due()) return tipSheet();
+  if (await api().ask_invite()) return boxOpen() || inviteAskSheet(await api().friend_code());
+  const b = await api().brag_due(); if (b) return boxOpen() || bragSheet(b);
+  const g = await api().data_due(); if (g) return boxOpen() || dataSheet(g);
+  const y = await api().year_due(); if (y) return boxOpen() || yearSheet(y);
+  if (await api().tip_due()) return boxOpen() || tipSheet();
   const t = pickTip(); if (t) tipCard(t);
 }
 
@@ -1545,12 +1706,12 @@ function cheerSheet(n) {
     <div class="btns"><button class="red" id="chS">Send it to one more</button><button class="txt" data-close>Nice</button></div>`); sound('saved');
   $('#chS').onclick = shareSheet;
 }
-function inviteAskSheet() {
+function inviteAskSheet(ready) {
   api().asked_invite();
-  sheet(`<h2>Did a friend send you OWO?</h2><p>Type their invite code. They get a trophy, you get OWO's eternal gratitude.</p>
+  sheet(`<h2>Did a friend send you OWO?</h2><p>${ready ? 'Their code came with the link. One click and they get a trophy, you get OWO\'s eternal gratitude.' : 'Type their invite code. They get a trophy, you get OWO\'s eternal gratitude.'}</p>
     <input type="text" id="iaIn" maxlength="8" placeholder="Their code, like K7F2X" style="text-transform:uppercase;letter-spacing:2px"><p class="m" id="iaWhy"></p>
     <div class="btns"><button class="red" id="iaGo">Thank my friend</button><button class="txt" data-close>No, I found it myself</button></div>`);
-  setTimeout(() => $('#iaIn').focus(), 50); let busy = false;
+  if (ready) $('#iaIn').value = ready; else setTimeout(() => $('#iaIn').focus(), 50); let busy = false;
   $('#iaGo').onclick = async () => { if (busy) return; busy = true; $('#iaWhy').textContent = 'Checking…'; const r = await api().redeem($('#iaIn').value); busy = false;
     if (r == null) { closeSheet(); toast('Done! Your friend just got a trophy 🏆'); inviteTick(); } else $('#iaWhy').textContent = r; };
 }
@@ -1570,7 +1731,7 @@ function bragCard(n, k) {
     x.save(); x.font = '500 34px Grotesk'; x.letterSpacing = '8px'; x.fillStyle = '#9A958D'; x.textAlign = 'center'; x.textBaseline = 'top'; x.fillText('OWO TIK · SAVED', 540, 190); x.restore(); x.textAlign = 'center'; x.textBaseline = 'top';
     x.font = '700 260px Grotesk'; x.fillStyle = '#FF5A3C'; x.fillText(String(n), 540, 250);
     x.font = '500 44px Grotesk'; x.fillStyle = '#F2F0EB'; x.fillText('videos, songs and pictures', 540, 560);
-    const parts = [['video', 'videos'], ['audio', 'songs'], ['picture', 'pictures']].filter(([a]) => k[a]).map(([a, w]) => `${k[a]} ${w}`);
+    const parts = [['video', 'videos'], ['audio', 'songs'], ['picture', 'pictures']].filter(([a]) => k[a]).map(([a, w]) => `${k[a]} ${k[a] === 1 ? w.slice(0, -1) : w}`);
     if (parts.length > 1) { x.font = '400 36px Grotesk'; x.fillStyle = '#9A958D'; x.fillText(parts.join('  ·  '), 540, 628); }
     x.font = '600 64px Caveat'; x.fillStyle = '#F2B33D'; x.fillText(QUIPS[n % QUIPS.length], 540, 700);
     x.font = '700 40px Grotesk'; x.fillStyle = '#F2F0EB'; x.fillText('Made with OWO TIK', 540, 815);
@@ -1588,17 +1749,67 @@ function keepsakeCard(tier) {
     x.font = '700 40px Grotesk'; x.fillStyle = '#F2F0EB'; x.fillText(INV.code ? `Get OWO free · use my code ${INV.code}` : 'Get OWO free', 540, 905);
     x.font = '400 30px Grotesk'; x.fillStyle = '#9A958D'; x.fillText('starscientist7.github.io/owo', 540, 968); });
 }
-async function showOff(canvas, name, caption, onDone) {
-  const path = await api().save_card(canvas.toDataURL('image/png'), name); copyText(caption);
-  closeSheet(); onDone && onDone(); toast('Card saved to your Pictures, caption copied. Post it anywhere ♥'); api().show_card(path);
+const FOOT = () => 'starscientist7.github.io/owo' + (INV.code ? '  ·  code ' + INV.code : '');
+/** words on a card: a line too long for its place gets smaller letters, never cut off */
+function put(x, t, px, py, font, size, col, w = 900, align = 'center') {
+  x.textAlign = align; x.textBaseline = 'top'; x.fillStyle = col; let z = size; do x.font = `${font[0]} ${z}px ${font[1]}`; while (x.measureText(t).width > w && (z -= 2) > 20); x.fillText(t, px, py); }
+const HAND = [600, 'Caveat'], BOLD = [700, 'Grotesk'], MID = [500, 'Grotesk'], THIN = [400, 'Grotesk'];
+const CARD = { ink: '#F2F0EB', muted: '#9A958D', red: '#FF5A3C', gold: '#F2B33D', blue: '#5AB8E8', green: '#4CC27A' };
+/** OWO himself, cheering: the cards are dark whatever the theme, so he wears his dark-side colours */
+const nightly = f => { const was = { ...P }; Object.assign(P, { dark: true, red: CARD.red, gold: CARD.gold, blue: CARD.blue }); try { return f(); } finally { Object.assign(P, was); } };
+const cardOwo = (...a) => nightly(() => cardOwo2(...a));
+function cardOwo2(x, cx, ground, r) {
+  const u = r / 13, cy = ground - 4 * u - r; x.lineCap = 'round'; x.lineWidth = 3.4 * u; x.strokeStyle = x.fillStyle = cream();
+  for (const s of [-1, 1]) { const sx = cx + s * r * .92, sy = cy + r * .38, ex = sx + s * r * .6, ey = sy - r * 1.05; x.beginPath(); x.moveTo(sx, sy); x.lineTo(ex, ey); x.stroke(); x.beginPath(); x.arc(ex, ey, 2.8 * u, 0, 7); x.fill(); }
+  drawPortrait(x, cx, ground, r);
 }
+function yearCard(y) {
+  return cardCanvas(x => { const m = 90;
+    x.fillStyle = CARD.red; x.fillRect(0, 0, 1080, 14);
+    x.save(); x.letterSpacing = '7px'; put(x, `MY ${y.year} IN OWO TIK`, m, 82, MID, 34, CARD.muted, 900, 'left'); x.restore();
+    put(x, y.all.toLocaleString('en'), m - 8, 150, BOLD, y.all < 10000 ? 250 : 200, CARD.red, 900, 'left');
+    put(x, 'saves to keep, online or not', m, 412, MID, 42, CARD.ink, 900, 'left');
+    const parts = [[y.video, 'video', CARD.red], [y.audio, 'song', CARD.gold], [y.picture, 'picture', CARD.blue]].filter(p => p[0]), cw = (900 - 24 * (parts.length - 1)) / parts.length;
+    parts.forEach(([n, w, col], i) => { const at = m + i * (cw + 24); x.fillStyle = alpha(col, .14); rrect(x, at, 505, cw, 170, 28); x.fill();
+      put(x, n.toLocaleString('en'), at + cw / 2, 530, BOLD, 72, col, cw - 30); put(x, n === 1 ? w : w + 's', at + cw / 2, 615, MID, 32, CARD.ink, cw - 30); });
+    if (y.month) put(x, 'Busiest month: ' + y.month, m, 728, MID, 38, CARD.ink, 580, 'left');
+    if (y.mood) { const [a, b] = y.mood.split('. '); put(x, a + '.', m, 792, HAND, 50, CARD.gold, 560, 'left'); put(x, b, m, 846, HAND, 50, CARD.gold, 560, 'left'); }
+    cardOwo(x, 862, 952, 74);
+    put(x, 'Made with OWO TIK', m, 952, BOLD, 36, CARD.ink, 900, 'left'); put(x, FOOT(), m, 1004, THIN, 28, CARD.muted, 900, 'left'); });
+}
+function dataCard(gb, costly) {
+  return cardCanvas(x => { x.fillStyle = CARD.green; x.fillRect(0, 0, 1080, 14);
+    x.save(); x.letterSpacing = '9px'; put(x, 'OWO SAVED ME', 540, 88, MID, 38, CARD.muted); x.restore();
+    put(x, gb + ' GB', 540, 160, BOLD, 250, CARD.green); put(x, 'of mobile data this app never used', 540, 430, MID, 44, CARD.ink);
+    put(x, costly ? 'It waited for free Wi-Fi.' : 'It waited for Wi-Fi.', 540, 502, HAND, 54, CARD.gold); put(x, costly ? 'My bundle says thank you.' : 'Patience is a feature.', 540, 558, HAND, 54, CARD.gold);
+    cardOwo(x, 540, 888, 96);
+    put(x, 'Made with OWO TIK', 540, 922, BOLD, 38, CARD.ink); put(x, FOOT(), 540, 982, THIN, 28, CARD.muted); });
+}
+/** the card goes to Pictures and onto the clipboard, ready for any chat */
+async function showOff(canvas, name, caption) {
+  let path = ''; try { path = await api().save_card(canvas.toDataURL('image/png'), name); } catch (e) {}
+  if (!path) return toast("Couldn't save the card. Is the disk full?");
+  if (await api().share_card(path)) sentSheet('card', path, '', caption, () => api().share_card(path)); else { copyText(caption); closeSheet(); toast('Card saved to your Pictures, words copied. Post it anywhere ♥'); api().show_card(path); }
+}
+/** every card is offered the same way; any answer, closing it too, means it isn't offered again */
+function cardSheet(cv, head, line, name, said, answered) {
+  cv.style.cssText = 'width:min(300px,42vh);height:min(300px,42vh);border-radius:14px;margin-top:14px'; let told = false; const tell = () => { if (!told) { told = true; answered && answered(); } };
+  sheet(`<h2>${head}</h2><p class="m">${line}</p><div id="cardHere"></div><div class="btns"><button class="red" id="bY">Share it</button><button class="txt" data-close>Not now</button></div>`);
+  $('#cardHere').appendChild(cv); onShut = tell;
+  $('#bY').onclick = () => { tell(); showOff(cv, name, `${said} Free, no ads: ${LINK()}` + (INV.code ? ` (my invite code: ${INV.code})` : '')); };
+}
+const cardFonts = () => Promise.all(['700 40px Grotesk', '500 40px Grotesk', '400 40px Grotesk', '600 40px Caveat'].map(f => document.fonts.load(f))).catch(() => {});
 async function bragSheet(n) {
-  const k = await api().brag_kinds(), cv = bragCard(n, k); cv.style.cssText = 'width:300px;height:300px;border-radius:14px;margin-top:14px';
-  sheet(`<h2>Show it off? 🎬</h2><p class="m">A card for your socials. Your friends see the number, OWO gets a tiny ad. Everyone wins.</p><div id="cardHere"></div>
-    <div class="btns"><button class="red" id="bY">Save the card</button><button class="txt" id="bN">Not now</button></div>`);
-  $('#cardHere').appendChild(cv);
-  $('#bY').onclick = () => { api().brag_answered(n); showOff(cv, 'OWO-TIK-saves', 'Saved with OWO TIK. Free, no ads: https://starscientist7.github.io/owo/#tik' + (INV.code ? ` (my invite code: ${INV.code})` : '')); };
-  $('#bN').onclick = () => { api().brag_answered(n); closeSheet(); };
+  const k = await api().brag_kinds(); await cardFonts(); if (boxOpen()) return; api().brag_shown();
+  cardSheet(bragCard(n, k), 'Show it off? 🎬', 'A card for your socials. Your friends see the number, OWO gets a tiny ad. Everyone wins.', 'OWO-TIK-saves', 'Saved with OWO TIK.', () => api().brag_answered(n));
+}
+async function dataSheet(gb) {
+  const costly = await api().data_costly(); await cardFonts(); if (boxOpen()) return; api().brag_shown();
+  cardSheet(dataCard(gb, costly), `OWO saved you ${gb} GB 🥹`, "That's how much waited for free Wi-Fi instead of using your mobile data. Worth a little brag.", 'OWO-TIK-data', `OWO saved me ${gb} GB of mobile data.`, () => api().data_answered(gb));
+}
+async function yearSheet(y, asked) {
+  await cardFonts(); if (!asked) { if (boxOpen()) return; api().brag_shown(); }
+  cardSheet(yearCard(y), `Your ${y.year} in TIK 🎬`, asked ? "Here's your year so far, ready for your Status." : 'What a year. Your friends should probably know.', `OWO-TIK-${y.year}`, `My ${y.year} in OWO TIK.`, asked ? null : () => api().year_answered(y.year));
 }
 
 // ============================================================ start: REC blinks twice, a flash sweeps the name, then OWO strolls out from behind the (i)

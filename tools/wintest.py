@@ -63,7 +63,10 @@ def save(kind, part=None):
     check(f"save {kind}" + (" part" if part else ""), j["state"] == "done" and f and os.path.getsize(f) > 1000, f"{j.get('msg')} {os.path.getsize(f) if f and os.path.exists(f) else ''} {time.time()-t:.0f}s")
 if url:
     save("video"); print("mark used:", engine.settings().get("mark_enc"))
-    save("audio"); save("video", cut.Part(2.2, 7.5))
+    save("audio"); save("audio", cut.Part(2.2, 7.5)); save("video", cut.Part(2.2, 7.5))
+    import spread
+    for f in sorted(os.listdir(engine.folder("audio"))):                 # OWO's note rides inside every song, whole or a part
+        if f.endswith(".mp3"): c = engine.run([engine.tool("ffprobe"), "-v", "error", "-show_entries", "format_tags=comment", "-of", "default=nw=1:nk=1", os.path.join(engine.folder("audio"), f)]).stdout; check("OWO's note in the song", spread.SONG_NOTE in c, ascii((f, c))[:200])
     if not own: save("picture")
     check("name without a maker is clean", all("[]" not in n for n in os.listdir(engine.folder("video"))), str(os.listdir(engine.folder("video"))))
     check("shelf", len(engine.shelf()) >= (2 if own else 3), str(engine.lab()))
