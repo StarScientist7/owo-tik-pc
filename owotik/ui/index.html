@@ -1303,7 +1303,7 @@ async function about() {
   api().love_count().then(c => { const f = n => n == null ? '–' : n.toLocaleString(); if (!$('#lvNow')) return; $('#lvNow').textContent = f(c.live); $('#lvAll').textContent = f(c.all);
     if (c.live === 1) $('#lvCap').textContent = 'JUST YOU ♥'; }).catch(() => {});
   if (!TOUR.about_tour) { tourSet('about_tour', true); setTimeout(() => tour([
-    { t: 'the love tracker', b: 'How many computers are using OWO TIK right now, and how many have ever opened it. Just counts, never names.', el: () => [$('#loveCard')] },
+    { t: 'the love tracker', b: 'How many phones and computers are using OWO TIK right now, and how many have ever opened it. Just counts, never names.', el: () => [$('#loveCard')] },
     { t: 'the bubble', b: 'A small record that floats on top of every window. Copy a link anywhere, click it → Video / Audio / Picture. Drag it to move it. Turn it on here.', el: () => [$('#bubRow')] },
     { t: 'your sites', b: "A site TIK doesn't open yet? Add it here and OWO gives every link from it special treatment.", el: () => [$('#sitesRow')] },
     { t: 'support & feedback', b: 'Ideas, bugs or a kind word go straight to STAR. Anonymous, unless you add a way to reach you.', el: () => [$('#aSup')] },

@@ -73,7 +73,7 @@ def _auth():
     return True
 
 
-def _node(path): return f"{DB}/apps/{APP}/{path}.json?auth={_tok['id']}"
+def _node(path, app=None): return f"{DB}/apps/{app or APP}/{path}.json?auth={_tok['id']}"
 def _day(t=None): return time.strftime("%Y-%m-%d", time.gmtime((t or time.time()) + 3 * 3600))   # OWO days run on East Africa time, like the phones
 NOW = {".sv": "timestamp"}
 
@@ -433,13 +433,12 @@ LIVE_S = 30          # a beat within 30 s = using it now (same window as the pho
 _counts = {"live": None, "all": None}
 
 def count():
-    """(using now, all-time) computers, fetched now (caller's thread); None when unknown"""
+    """(using now, all-time) computers + phones together, fetched now (caller's thread); None when unknown"""
     if OFF or not _auth(): return _counts
     since = int((time.time() - LIVE_S) * 1000)
-    k, j = _http("GET", _node("live") + '&orderBy="$value"&startAt=' + str(since))
-    if k == 200: _counts["live"] = len(j or {})
-    k, j = _http("GET", _node("users") + "&shallow=true")
-    if k == 200: _counts["all"] = len(j or {})
+    for name, path, q in (("live", "live", '&orderBy="$value"&startAt=' + str(since)), ("all", "users", "&shallow=true")):
+        got = [_http("GET", _node(path, a) + q) for a in APPS]
+        if all(k == 200 for k, _ in got): _counts[name] = sum(len(j or {}) for _, j in got)      # half an answer would look like people left
     return _counts
 
 
@@ -459,6 +458,7 @@ def should_ask_invite():
 def asked_invite(): save_setting("invite_asked", True)
 
 
+APPS = ("owo-tikpc", "owo-tik") if APP == "owo-tikpc" else (APP,)      # the love tracker: phones and computers in one number
 SITES_APP = "owo-tik" if APP == "owo-tikpc" else APP      # sites people want go in TIK's one tally (phones + computers)
 def want_site(site):
     """the person added a site: tally its NAME only (never the link). Sent even with counts off, like the phones."""
