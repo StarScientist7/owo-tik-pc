@@ -2,7 +2,7 @@
 only on days TIK wasn't opened. Seven ignored in a row and OWO stops (he gets the hint); opening TIK starts him again.
 Region-fit: the data-bundle lines only where mobile data is a real cost. Sent by the helper (helper.py), which starts with the computer."""
 import os, random, subprocess, sys, time, threading
-from core import settings, save_setting, WIN, NOWIN
+from core import settings, save_setting, WIN, NOWIN, main_exe
 import love
 
 QUIET_AFTER = 7
@@ -68,6 +68,14 @@ def loop():
 # ------------------------------------------------------------ desktop notifications (Linux: notify-send; Windows: a toast)
 AUMID = "StarScientist.OWOTIK"           # Windows: the Start-menu shortcut carries this id (owo-tik-pc.iss)
 
+def _aumid():
+    """a Store copy has its own id, made from the package's name; Windows shows nothing for any other"""
+    if love._installed() != "store": return AUMID
+    import ctypes
+    n = ctypes.c_uint32(256); b = ctypes.create_unicode_buffer(n.value)
+    return b.value + "!App" if ctypes.windll.kernel32.GetCurrentPackageFamilyName(ctypes.byref(n), b) == 0 else AUMID
+
+
 def _icon():
     here = os.path.dirname(os.path.abspath(__file__))
     return "owo-tik-pc" if here.startswith("/usr/share/") else os.path.join(here, "ui", "icon.png")
@@ -83,7 +91,7 @@ def notify(title, body, action=None):
                       "$t = $x.GetElementsByTagName('text'); $t.Item(0).AppendChild($x.CreateTextNode($env:OWO_T)) > $null; $t.Item(1).AppendChild($x.CreateTextNode($env:OWO_B)) > $null;"
                       "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:OWO_ID).Show([Windows.UI.Notifications.ToastNotification]::new($x))")
                 subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], creationflags=NOWIN, timeout=30,
-                               env=dict(os.environ, OWO_T=title, OWO_B=body, OWO_ID=AUMID))
+                               env=dict(os.environ, OWO_T=title, OWO_B=body, OWO_ID=_aumid()))
                 return
             args = ["notify-send", "-a", "OWO TIK", "-i", _icon(), title, body]
             if action: args[1:1] = ["-A", "go=" + action[0]]
@@ -95,7 +103,7 @@ def notify(title, body, action=None):
 
 def open_tik():
     """the main window, as a new process (the helper never shows it itself)"""
-    if getattr(sys, "frozen", False): cmd = [sys.executable]
+    if getattr(sys, "frozen", False): cmd = [main_exe()]
     elif os.path.abspath(__file__).startswith("/usr/share/"): cmd = ["owo-tik-pc"]
     else: cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.py")]
     subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=not WIN, creationflags=NOWIN)

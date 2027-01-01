@@ -1278,6 +1278,7 @@ async function about() {
   sheet(`<img src="icon.png" alt="" style="width:68px;height:68px"><h2 style="font-size:36px;color:var(--ink);font-family:Grotesk;font-weight:700;margin-top:6px">OWO TIK</h2>
     <div class="caps" style="color:var(--red)">Version ${esc(ver)}</div><div class="hand m" style="font-size:24px">grab it, keep it.</div>
     <p class="m">Saves videos, songs (MP3 with cover) and pictures from a link. Shows how much data it will use first, and can wait for free Wi-Fi.</p>
+    <p class="m">Only download what you have the right to keep.</p>
     <div class="card" id="loveCard" style="padding:14px 18px;margin-top:12px"><div class="hand" style="font-size:22px;color:var(--red)">the love tracker ♥</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;text-align:center;margin-top:6px"><div><div id="lvNow" style="font:700 30px Grotesk">…</div><div class="caps" id="lvCap">USING NOW</div></div>
       <div style="border-left:1px solid var(--line)"><div id="lvAll" style="font:700 30px Grotesk">…</div><div class="caps">ALL-TIME</div></div></div></div>
@@ -1523,7 +1524,7 @@ function upOpen() { const r = UP.release; if (!r) return;
   $('#upGo').onclick = () => { api().update_install(); $('#upStatus').textContent = 'Starting…'; const t = setInterval(async () => { await upTick(); if (!UP.busy && UP.status && !UP.status.startsWith('Done')) clearInterval(t); }, 700); };
   $('#upLater').onclick = () => { api().update_later(); closeSheet(); }; }
 async function upCheck() { if (upChecking) return; upChecking = true; toast('Checking for updates…'); await api().update_check();
-  setTimeout(async () => { upChecking = false; await upTick(); if (UP.release) upOpen(); else toast(UP.kind ? "You're on the newest OWO TIK ✓" : 'This copy runs from source, so it updates with the code ✓'); }, 4000); }
+  setTimeout(async () => { upChecking = false; await upTick(); if (UP.release) upOpen(); else toast(UP.kind ? "You're on the newest OWO TIK ✓" : UP.store ? 'The Microsoft Store keeps this copy fresh ✓' : 'This copy runs from source, so it updates with the code ✓'); }, 4000); }
 
 
 // ============================================================ showing people around (Tour.kt): a thank-you on first open, a spotlight tour

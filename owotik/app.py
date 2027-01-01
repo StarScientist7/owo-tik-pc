@@ -1,7 +1,7 @@
 """OWO TIK for PC: the window. A web page in a native window (pywebview); the work lives in engine.py and mark.py."""
 import os, re, subprocess, sys, threading
 import webview
-from core import settings, save_setting, folder, set_folder, where, WIN, VERSION, KINDS, free_port, room
+from core import settings, save_setting, folder, set_folder, where, WIN, VERSION, KINDS, free_port, room, is_helper_exe
 import clip, cut, engine, peek, mark, love, updater, watch, nudge, helper, spread
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -260,7 +260,7 @@ def main():
             import faulthandler; faulthandler.enable(sys.stderr)
         except OSError: pass
     love.install_crash_catcher()
-    if "--helper" in sys.argv: return helper.run()                     # the quiet background helper: bubble + daily hello
+    if "--helper" in sys.argv or is_helper_exe(): return helper.run()                     # the quiet background helper: bubble + daily hello
     api = Api()
     if sys.platform.startswith("linux"):
         try:                                                     # the taskbar/dock matches the window to owo-tik-pc.desktop (TIK's icon, not a blank one)

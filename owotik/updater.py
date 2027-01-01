@@ -157,7 +157,7 @@ def check(force=False):
 def view():
     """what the page shows: the release, whether it's downloaded, and whether the big box should open"""
     r = state["release"]
-    if not r or not newer(r["version"], VERSION): return {"release": None, "kind": kind()}
+    if not r or not newer(r["version"], VERSION): return {"release": None, "kind": kind(), "store": love._installed() == "store"}
     s = settings()
     snoozed = s.get("upd_later") == r["version"] and time.time() - s.get("upd_laterAt", 0) < SNOOZE
     return {"release": r, "ready": ready(r), "box": not snoozed, "status": state["status"], "busy": state["busy"], "metered": metered(), "kind": kind()}

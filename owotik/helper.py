@@ -3,8 +3,8 @@ Jobs: the BUBBLE (the phone's floating ball: a small record on top of every wind
 pick Video / Audio / Picture) and the DAILY HELLO (nudge.py). Both off = no helper, no autostart entry."""
 import json, os, re, subprocess, sys, threading, time
 import webview
-from core import settings, save_setting, DATA, WIN, NOWIN, where, free_port
-import engine, nudge, spread, watch
+from core import settings, save_setting, DATA, WIN, NOWIN, where, free_port, main_exe
+import engine, love, nudge, spread, watch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCK = os.path.join(DATA, "helper.lock")
@@ -18,7 +18,7 @@ def wanted(): return bubble_on() or nudge.on()
 
 
 def _cmd():
-    if getattr(sys, "frozen", False): return [sys.executable, "--helper"]
+    if getattr(sys, "frozen", False): return [main_exe(), "--helper"]
     if HERE.startswith("/usr/share/"): return ["owo-tik-pc", "--helper"]
     return [sys.executable, os.path.join(HERE, "app.py"), "--helper"]
 
@@ -26,6 +26,7 @@ def _cmd():
 def _autostart(on):
     """start with the computer while there is a job; nothing left behind when there isn't"""
     if os.environ.get("OWO_NO_AUTOSTART") == "1": return
+    if love._installed() == "store": return                        # the Store package starts "OWO TIK helper.exe" itself (AppxManifest.xml); it leaves at once when there is no job
     try:
         if WIN:
             import winreg

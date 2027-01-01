@@ -104,7 +104,7 @@ jobs:
             dist/*.mp4
   build:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -167,11 +167,55 @@ jobs:
           if (!$ok) { throw "the OWO TIK page never loaded" }
           python tools/updatetest.py after; if ($LASTEXITCODE) { throw "the update lost something" }
           if (!(Get-Process "OWO TIK" -ErrorAction SilentlyContinue)) { throw "OWO TIK closed by itself" }
+      - name: Microsoft Store package (MSIX)
+        shell: pwsh
+        env:
+          # from Partner Center > Product identity once OWO TIK is reserved there (repository variables); test values until then
+          MSIX_NAME: ${{ vars.MSIX_NAME || 'StarScientist.OWOTIK' }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER || 'CN=StarScientist' }}
+          MSIX_PUBLISHER_NAME: ${{ vars.MSIX_PUBLISHER_NAME || 'StarScientist' }}
+          MSIX_DISPLAY_NAME: ${{ vars.MSIX_DISPLAY_NAME || 'OWO TIK' }}
+        run: |
+          $v = python -c "import sys; sys.path.insert(0,'owotik'); import core; p=(core.VERSION.split('.')+['0','0','0'])[:3]; print('.'.join(p)+'.0')"
+          $stage = "build\msix"; Remove-Item $stage -Recurse -Force -EA 0
+          Copy-Item "dist\OWO TIK" $stage -Recurse
+          Copy-Item "$stage\OWO TIK.exe" "$stage\OWO TIK helper.exe"      # starts with Windows (see AppxManifest.xml)
+          Copy-Item windows\msix\Assets "$stage\Assets" -Recurse
+          (Get-Content windows\msix\AppxManifest.xml -Raw).Replace('@NAME@', $env:MSIX_NAME).Replace('@PUBLISHER@', $env:MSIX_PUBLISHER).Replace('@PUBLISHER_NAME@', $env:MSIX_PUBLISHER_NAME).Replace('@DISPLAY_NAME@', $env:MSIX_DISPLAY_NAME).Replace('@VERSION@', $v) |
+            Set-Content "$stage\AppxManifest.xml" -Encoding utf8
+          $kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $kit.FullName pack /d $stage /p dist\owo-tik-pc-store.msix /o
+          if ($LASTEXITCODE) { throw "makeappx failed" }
+          "version $v"; Get-Item dist\owo-tik-pc-store.msix | Format-List Name, Length
+      - name: Store package - install a test-signed copy and use it
+        timeout-minutes: 12
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+          MSIX_NAME: ${{ vars.MSIX_NAME || 'StarScientist.OWOTIK' }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER || 'CN=StarScientist' }}
+        run: |
+          Get-Process "OWO TIK" -EA 0 | Stop-Process -Force; Start-Sleep 2
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $env:MSIX_PUBLISHER -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(30)
+          $pw = ConvertTo-SecureString -String "owo-test" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath build\test.pfx -Password $pw | Out-Null
+          Export-Certificate -Cert $cert -FilePath build\test.cer | Out-Null
+          Import-Certificate -FilePath build\test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Copy-Item dist\owo-tik-pc-store.msix build\store-test.msix
+          $sign = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $sign.FullName sign /fd SHA256 /f build\test.pfx /p owo-test build\store-test.msix
+          if ($LASTEXITCODE) { throw "signtool failed" }
+          Add-AppxPackage build\store-test.msix
+          $pkg = Get-AppxPackage -Name $env:MSIX_NAME; $pkg | Format-List Name, Version, InstallLocation
+          python -m pip install websocket-client
+          python tools/storetest.py $pkg.PackageFamilyName dist
+          if ($LASTEXITCODE) { throw "a Store check failed" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: owo-tik-pc-windows
           path: |
             dist/owo-tik-pc-setup.exe
+            dist/owo-tik-pc-store.msix
             dist/*.png
             dist/log.txt

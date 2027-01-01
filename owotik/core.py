@@ -44,6 +44,14 @@ def save_setting(k, v):
         _patient(lambda: os.replace(part, CONF))
 
 
+def main_exe():
+    """the installed program. The Store package also carries it as "OWO TIK helper.exe" (starts with Windows), which must not open itself again"""
+    return os.path.join(os.path.dirname(sys.executable), "OWO TIK.exe") if is_helper_exe() else sys.executable
+
+
+def is_helper_exe(): return os.path.basename(sys.executable).lower() == "owo tik helper.exe"
+
+
 def _user_dir(xdg, fallback):
     d = None
     if sys.platform.startswith("linux"):
