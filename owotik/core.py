@@ -1,7 +1,7 @@
 """OWO TIK for PC: settings, folders, version. Shared by every other module (love.py and updater.py import from here)."""
 import json, os, shutil, subprocess, sys, threading, time
 
-VERSION = "1.4"
+VERSION = "1.4.1"
 APPNAME = "owo-tik-pc"
 WIN = sys.platform.startswith("win")
 

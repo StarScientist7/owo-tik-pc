@@ -145,6 +145,7 @@ jobs:
           foreach ($i in 1..40) { Start-Sleep 2; if ((Test-Path $log) -and (Select-String -Path $log -Pattern "page ready" -Quiet)) { break } }
           Start-Sleep 8; Get-Process "OWO TIK" -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
           python tools/updatetest.py before
+          "the public copy has OWO's mark picture: " + (Test-Path "${env:ProgramFiles}\OWO TIK\_internal\owo_mark.png")
       - name: Install quietly, open, check the page loaded
         shell: pwsh
         run: |
@@ -152,6 +153,8 @@ jobs:
           $setup.WaitForExit()
           $exe = "${env:ProgramFiles}\OWO TIK\OWO TIK.exe"
           if (!(Test-Path $exe)) { throw "not installed" }
+          if (!(Test-Path "${env:ProgramFiles}\OWO TIK\_internal\owo_mark.png")) { throw "OWO's mark picture is missing: saved videos would go out without it" }
+          "PASS the installed copy has OWO's mark picture"
           Get-Process "OWO TIK" -ErrorAction SilentlyContinue | Stop-Process -Force
           $log = "$env:APPDATA\owo-tik-pc\log.txt"; Remove-Item $log -EA 0
           Start-Process $exe
