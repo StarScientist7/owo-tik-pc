@@ -64,15 +64,30 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 web = tempfile.mkdtemp()
 subprocess.run([engine.tool("ffmpeg"), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=12", "-f", "lavfi", "-i", "sine=f=440:d=12", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "60",
                 "-c:a", "aac", "-movflags", "+faststart", os.path.join(web, "store-clip.mp4")], check=True)
-site = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(SimpleHTTPRequestHandler, directory=web)); threading.Thread(target=site.serve_forever, daemon=True).start()
+SimpleHTTPRequestHandler.log_message = lambda *a: None
+site = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(SimpleHTTPRequestHandler, directory=web)); site.handle_error = lambda *a: None; threading.Thread(target=site.serve_forever, daemon=True).start()
 url = f"http://127.0.0.1:{site.server_port}/store-clip.mp4"
 for kind, ext, sub in (("video", ".mp4", "Videos"), ("audio", ".mp3", "Music")):
     seq = js("pywebview.api.job()")["seq"]; js(f"pywebview.api.save('{kind}', '{url}').then(() => 1)")
     j = until(lambda: (lambda j: j if j["seq"] != seq and j["state"] in ("done", "fail") else None)(js("pywebview.api.job()")), 150) or {}
     f = j.get("file") or ""
     check(f"store: {kind} saved where people look for it", j.get("state") == "done" and f.endswith(ext) and os.path.getsize(f) > 20000 and os.path.join(sub, "OWO TIK") in f, f or j)
+    if j.get("state") != "done":
+        log = os.path.join(os.path.dirname(conf()), "log.txt"); print("---- what yt-dlp said ----"); print(open(log, encoding="utf-8", errors="replace").read()[-3500:] if os.path.exists(log) else "no log")
     if kind == "video" and os.path.exists(f): check("store: OWO's mark is on it", mark.TAG in mark._info(f)["comment"])
 time.sleep(2); shot("store-2-saved")
+if fails:                                                       # who may start the package's own ffmpeg?
+    root = ps(f"(Get-AppxPackage | ? PackageFamilyName -eq '{PFN}').InstallLocation"); ff = os.path.join(root, "_internal", "ffmpeg.exe"); print("ffmpeg:", ff, os.path.isfile(ff)); print(ps(f"icacls '{ff}'"))
+    def tell(n, cmd, **k):
+        try: r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, **k); print("----", n, r.returncode, (r.stdout + r.stderr)[-1500:])
+        except Exception as e: print("----", n, repr(e))
+    tell("from outside the package", [ff, "-version"])
+    y = [eng, "-v", "-x", "--audio-format", "mp3", "-P", web, "-o", "x.%(ext)s", url, "--ffmpeg-location"]
+    tell("yt-dlp outside, package's ffmpeg", y + [os.path.dirname(ff)]); tell("yt-dlp outside, ffmpeg from elsewhere", y + [os.path.dirname(engine.tool("ffmpeg"))])
+    bat = os.path.join(web, "in.cmd"); open(bat, "w").write(f'@echo off\r\n"{ff}" -version > "{web}\\a.txt" 2>&1\r\n"{eng}" -v -x --audio-format mp3 -P "{web}" -o "y.%%(ext)s" {url} --ffmpeg-location "{os.path.dirname(ff)}" > "{web}\\b.txt" 2>&1\r\n"{eng}" -v -x --audio-format mp3 -P "{web}" -o "z.%%(ext)s" {url} --ffmpeg-location "{os.path.dirname(engine.tool("ffmpeg"))}" > "{web}\\c.txt" 2>&1\r\n')
+    ps(f"Invoke-CommandInDesktopPackage -PackageFamilyName '{PFN}' -AppId App -Command cmd.exe -Args '/c \"{bat}\"' -PreventBreakaway"); time.sleep(25)
+    for n, t in (("a", "inside: ffmpeg itself"), ("b", "inside: yt-dlp, package's ffmpeg"), ("c", "inside: yt-dlp, ffmpeg from elsewhere")):
+        p = os.path.join(web, n + ".txt"); print("----", t, open(p, encoding="utf-8", errors="replace").read()[-1800:] if os.path.exists(p) else "nothing")
 
 # the helper: no line in the registry, one helper while there is a job, a Windows notification that really arrives, nothing left when both are off
 check("store: no start-up line in the registry", "OWO TIK helper" not in ps(r"(Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -EA 0 | Out-String)"))
