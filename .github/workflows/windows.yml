@@ -127,7 +127,7 @@ jobs:
       - name: Program folder (PyInstaller)
         run: >
           pyinstaller --noconfirm --windowed --name "OWO TIK" --icon windows/owo-tik-pc.ico
-          --paths owotik --add-data "owotik/ui;ui" --add-binary "bin/ffmpeg.exe;." --add-binary "bin/ffprobe.exe;."
+          --paths owotik --add-data "owotik/ui;ui" --add-data "owotik/owo_mark.png;." --add-binary "bin/ffmpeg.exe;." --add-binary "bin/ffprobe.exe;."
           --collect-all webview --distpath dist --workpath build owotik/app.py
       - name: Installer (Inno Setup)
         shell: pwsh

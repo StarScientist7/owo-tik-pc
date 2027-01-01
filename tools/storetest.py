@@ -1,7 +1,7 @@
 """The installed Microsoft Store copy, on the Windows build machine: python tools/storetest.py <package family name> <out folder>
 A fresh start: the downloader arrives, a video (with OWO's mark) and a song are saved, the Store does the updates, the helper lives and dies with its switches.
 Only for a throwaway machine: it removes TIK's settings."""
-import functools, glob, json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.request
+import functools, glob, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.request
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "owotik"))
 import websocket
@@ -71,17 +71,10 @@ url = f"http://127.0.0.1:{site.server_port}/store-clip.mp4"
 for kind, ext, sub in (("video", ".mp4", "Videos"), ("audio", ".mp3", "Music")):
     p = js(f"pywebview.api.probe('{kind}', 0, '{url}')") or {}; check(f"store: {kind} preview leaves its notes for the save", bool(glob.glob(os.path.join(MINE, "cache", "info", "*.json"))), str(p)[:200])
     seq = js("pywebview.api.job()")["seq"]; js(f"pywebview.api.save('{kind}', '{url}').then(() => 1)")
-    L = os.environ["LOCALAPPDATA"]; seen = set(); saving = [True]
-    def spy():
-        while saving[0]:
-            for d in (os.path.join(L, "Temp"), os.path.join(L, "Packages", PFN, "LocalCache", "Local", "Temp"), os.path.join(L, "Packages", PFN, "AC", "Temp")): seen.update(glob.glob(os.path.join(d, "owo-tik-mark-*")))
-            time.sleep(.1)
-    threading.Thread(target=spy, daemon=True).start()
     j = until(lambda: (lambda j: j if j["seq"] != seq and j["state"] in ("done", "fail") else None)(js("pywebview.api.job()")), 150) or {}
     f = j.get("file") or ""
     check(f"store: {kind} saved where people look for it", j.get("state") == "done" and f.endswith(ext) and os.path.getsize(f) > 20000 and os.path.join(sub, "OWO TIK") in f, f or j)
-    saving[0] = False; print("mark's temp folder:", sorted(seen))
-    said = open(os.path.join(MINE, "log.txt"), encoding="utf-8", errors="replace").read(); check(f"store: {kind} save had no hiccup", "save failed" not in said and "ERROR" not in said, said[-1500:] if "ERROR" in said else "")
+    said = open(os.path.join(MINE, "log.txt"), encoding="utf-8", errors="replace").read(); check(f"store: {kind} save had no hiccup", not re.search("save failed|ERROR|mark failed|mark ends: [A-Z]", said), said[-1500:])
     if kind == "video" and os.path.exists(f): check("store: OWO's mark is on it", mark.TAG in mark._info(f)["comment"])
 time.sleep(2); shot("store-2-saved")
 print("---- log after the saves ----"); print(open(os.path.join(MINE, "log.txt"), encoding="utf-8", errors="replace").read()[-4000:])
