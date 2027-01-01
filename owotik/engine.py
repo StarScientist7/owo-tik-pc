@@ -3,7 +3,7 @@ ffmpeg joins and converts, mark.py adds OWO's mark to videos. Saves run one afte
 Also here: the size preview, Lower, pictures, song search, playlists, the shelf + lab, and the queue for free Wi-Fi."""
 import base64, hashlib, json, os, re, shutil, stat, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 from datetime import datetime
-from core import DATA, WIN, NOWIN, settings, save_setting, folder, where
+from core import DATA, WIN, NOWIN, settings, save_setting, folder, where, package
 import cut, love, mark, spread
 
 EXE = "yt-dlp.exe" if WIN else "yt-dlp"
@@ -24,6 +24,18 @@ def tool(name):
     for d in (getattr(sys, "_MEIPASS", None), os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else None, os.path.join(HERE, "..", "bin")):
         if d and os.path.isfile(os.path.join(d, exe)): return os.path.join(d, exe)
     return shutil.which(name)
+
+
+def _ff_dir():
+    """the folder where yt-dlp finds ffmpeg. Windows starts yt-dlp outside the Store package and lets nothing out there run what's packed inside,
+    so a Store copy puts a second ffmpeg beside yt-dlp. shortcut: twice the disk space, start yt-dlp inside the package if that ever hurts"""
+    if not package(): return os.path.dirname(tool("ffmpeg") or "")
+    d = os.path.dirname(OWN); os.makedirs(d, exist_ok=True)
+    for n in ("ffmpeg", "ffprobe"):
+        a, b = tool(n), os.path.join(d, n + ".exe")
+        if os.path.isfile(b) and os.path.getsize(b) == os.path.getsize(a): continue
+        shutil.copyfile(a, b + ".part"); os.replace(b + ".part", b)
+    return d
 
 
 def ytdlp():
@@ -796,7 +808,7 @@ def _save(it, again=True):
     if not y: return _fail("engine", "TIK is still fetching its downloader. Check the internet and try again in a moment.")
     ff = tool("ffmpeg")
     if not ff: return _fail("ffmpeg", "TIK needs ffmpeg to save this. On Linux: sudo apt install ffmpeg")
-    common = ["--newline", "--progress", "--windows-filenames", "--no-mtime", "--ffmpeg-location", os.path.dirname(ff),
+    common = ["--newline", "--progress", "--windows-filenames", "--no-mtime", "--ffmpeg-location", _ff_dir(),
               "--progress-template", "download:TIKP %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(info.format_id)s",
               "--print", "after_move:TIKF %(filepath)s", "-P", out]
     if it.get("part") and again:
@@ -863,7 +875,7 @@ def _save_picture(it, out):
             if p["url"]: ok, path, raw = _run_ytdlp(_yt(y, p["url"]) + base + [p["url"]], 97)
             else:
                 before = set(os.listdir(out))                      # the biggest cover picture yt-dlp can find
-                r = run(_yt(y, url) + ["--skip-download", "--write-thumbnail", "--convert-thumbnails", "jpg", "--windows-filenames", "-P", out, "-o", O_SONG, url], timeout=120)
+                r = run(_yt(y, url) + ["--skip-download", "--write-thumbnail", "--convert-thumbnails", "jpg", "--ffmpeg-location", _ff_dir(), "--windows-filenames", "-P", out, "-o", O_SONG, url], timeout=120)
                 new = [os.path.join(out, f) for f in set(os.listdir(out)) - before if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))]
                 path = max(new, key=os.path.getsize) if new else None; raw = r.stderr
             if not path:

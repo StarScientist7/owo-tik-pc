@@ -1,11 +1,36 @@
 """OWO TIK for PC: settings, folders, version. Shared by every other module (love.py and updater.py import from here)."""
-import json, os, subprocess, sys, threading, time
+import json, os, shutil, subprocess, sys, threading, time
 
 VERSION = "1.4"
 APPNAME = "owo-tik-pc"
-DATA = os.path.join(os.environ.get("APPDATA") or os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), APPNAME)
-CONF = os.path.join(DATA, "settings.json")
 WIN = sys.platform.startswith("win")
+
+
+def package():
+    """the Microsoft Store copy's package name, None for every other copy"""
+    if not WIN or "\\WindowsApps\\" not in os.path.abspath(__file__): return None
+    import ctypes
+    n = ctypes.c_uint32(256); b = ctypes.create_unicode_buffer(n.value)
+    return b.value if ctypes.windll.kernel32.GetCurrentPackageFamilyName(ctypes.byref(n), b) == 0 else None
+
+
+def _data():
+    d = os.path.join(os.environ.get("APPDATA") or os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), APPNAME)
+    pfn = package()
+    if not pfn: return d
+    # Windows shows a Store app a private %APPDATA%. Its real address, because yt-dlp runs outside the package and can't see that private view
+    real = os.path.join(os.environ["LOCALAPPDATA"], "Packages", pfn, "LocalCache", "Roaming", APPNAME)
+    try:
+        os.makedirs(real, exist_ok=True)
+        for f in ("history.tsv", "settings.json"):                 # coming from the setup.exe copy: OWO remembers you
+            a, b = os.path.join(d, f), os.path.join(real, f)
+            if os.path.isfile(a) and not os.path.exists(b): shutil.copyfile(a, b)
+    except OSError as e: print("store folder:", e)
+    return real
+
+
+DATA = _data()
+CONF = os.path.join(DATA, "settings.json")
 NOWIN = 0x08000000 if WIN else 0          # CREATE_NO_WINDOW: helpers never flash a black box on Windows
 KINDS = ("video", "audio", "picture")
 _conf_lock = threading.Lock()

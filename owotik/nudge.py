@@ -2,7 +2,7 @@
 only on days TIK wasn't opened. Seven ignored in a row and OWO stops (he gets the hint); opening TIK starts him again.
 Region-fit: the data-bundle lines only where mobile data is a real cost. Sent by the helper (helper.py), which starts with the computer."""
 import os, random, subprocess, sys, time, threading
-from core import settings, save_setting, WIN, NOWIN, main_exe
+from core import settings, save_setting, WIN, NOWIN, main_exe, package
 import love
 
 QUIET_AFTER = 7
@@ -70,10 +70,7 @@ AUMID = "StarScientist.OWOTIK"           # Windows: the Start-menu shortcut carr
 
 def _aumid():
     """a Store copy has its own id, made from the package's name; Windows shows nothing for any other"""
-    if love._installed() != "store": return AUMID
-    import ctypes
-    n = ctypes.c_uint32(256); b = ctypes.create_unicode_buffer(n.value)
-    return b.value + "!App" if ctypes.windll.kernel32.GetCurrentPackageFamilyName(ctypes.byref(n), b) == 0 else AUMID
+    p = package(); return p + "!App" if p else AUMID
 
 
 def _icon():
