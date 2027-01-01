@@ -224,6 +224,7 @@ def apply(path, progress=lambda f: None, cancelled=lambda: False):
     if not on(): return path
     from engine import tool
     i = _info(path); ff = tool("ffmpeg")
+    if not i: print("mark: can't read", path)
     if not i or not ff or i["w"] < 64 or i["h"] < 64 or TAG in i["comment"]: return path
     if i["secs"] > MAX_SECS: return path                                 # long videos: saved as they are (STAR, 2026-12-23)
     d = tempfile.mkdtemp(prefix="owo-tik-mark-")

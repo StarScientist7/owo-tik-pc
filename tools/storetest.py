@@ -71,12 +71,20 @@ url = f"http://127.0.0.1:{site.server_port}/store-clip.mp4"
 for kind, ext, sub in (("video", ".mp4", "Videos"), ("audio", ".mp3", "Music")):
     p = js(f"pywebview.api.probe('{kind}', 0, '{url}')") or {}; check(f"store: {kind} preview leaves its notes for the save", bool(glob.glob(os.path.join(MINE, "cache", "info", "*.json"))), str(p)[:200])
     seq = js("pywebview.api.job()")["seq"]; js(f"pywebview.api.save('{kind}', '{url}').then(() => 1)")
+    L = os.environ["LOCALAPPDATA"]; seen = set(); saving = [True]
+    def spy():
+        while saving[0]:
+            for d in (os.path.join(L, "Temp"), os.path.join(L, "Packages", PFN, "LocalCache", "Local", "Temp"), os.path.join(L, "Packages", PFN, "AC", "Temp")): seen.update(glob.glob(os.path.join(d, "owo-tik-mark-*")))
+            time.sleep(.1)
+    threading.Thread(target=spy, daemon=True).start()
     j = until(lambda: (lambda j: j if j["seq"] != seq and j["state"] in ("done", "fail") else None)(js("pywebview.api.job()")), 150) or {}
     f = j.get("file") or ""
     check(f"store: {kind} saved where people look for it", j.get("state") == "done" and f.endswith(ext) and os.path.getsize(f) > 20000 and os.path.join(sub, "OWO TIK") in f, f or j)
+    saving[0] = False; print("mark's temp folder:", sorted(seen))
     said = open(os.path.join(MINE, "log.txt"), encoding="utf-8", errors="replace").read(); check(f"store: {kind} save had no hiccup", "save failed" not in said and "ERROR" not in said, said[-1500:] if "ERROR" in said else "")
     if kind == "video" and os.path.exists(f): check("store: OWO's mark is on it", mark.TAG in mark._info(f)["comment"])
 time.sleep(2); shot("store-2-saved")
+print("---- log after the saves ----"); print(open(os.path.join(MINE, "log.txt"), encoding="utf-8", errors="replace").read()[-4000:])
 # the helper: no line in the registry, one helper while there is a job, a Windows notification that really arrives, nothing left when both are off
 check("store: no start-up line in the registry", "OWO TIK helper" not in ps(r"(Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -EA 0 | Out-String)"))
 check("store: one helper is running", until(lambda: helpers() == 1, 30), helpers())
